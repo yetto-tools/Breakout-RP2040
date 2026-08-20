@@ -211,7 +211,7 @@ analógicas accesibles:
 (ADC3 está cableado a VSYS y ADC4 al sensor de temperatura interno del chip;
 ninguno de los dos sale al conector.) Como el joystick necesita dos, ya
 gastamos ADC0 y ADC1. Solo queda GP28 libre para cualquier cosa analógica que
-queráis añadir.
+quieras añadir.
 
 **El pulsador**, en cambio, puede ir en cualquier GPIO: es entrada digital
 normal. `GP22` se eligió solo por quedar cerca de los pines del ADC.
@@ -511,8 +511,8 @@ los `#include` propios del proyecto que tiene ese `.c`.
 | `sonido.c` | sonido, configuracion | **sí** — `hardware/pwm.h`, `hardware/clocks.h` |
 
 **Solo cuatro archivos de nueve tocan el SDK del Pico**, y son justo los que
-tienen que tocarlo: el que enciende la placa y los tres drivers. Podéis
-comprobarlo delante de la clase en un segundo:
+tienen que tocarlo: el que enciende la placa y los tres drivers. Se puede
+comprobar delante de la clase en un segundo:
 
 ```powershell
 Select-String -Path *.c, src\*.c -Pattern 'pico/|hardware/' -List
@@ -591,7 +591,7 @@ mayúsculas (`PULSA SW`, `GAME OVER`, `VIDA MENOS`).
 
 `fuente_caracter_grande()` amplía un carácter dibujando cada píxel del glifo
 como un cuadrado de N×N. No hace falta guardar una segunda fuente más grande:
-el número de la cuenta atrás sale de la misma tabla de 5×7, a escala 5.
+el número de la cuenta regresiva sale de la misma tabla de 5×7, a escala 5.
 
 ### `pantalla.h/.c` — el driver del SSD1306
 
@@ -650,7 +650,7 @@ Los efectos no bloquean: se explica en [§5.6](#56-el-sonido-por-qué-el-juego-n
 
 ## 5. Los seis conceptos que hay que entender
 
-Si tenéis que explicar el proyecto, estos son los puntos que no son obvios.
+Si tienes que explicar el proyecto, estos son los puntos que no son obvios.
 
 ### 5.1. El framebuffer no va por filas, va por columnas
 
