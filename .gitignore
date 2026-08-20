@@ -1,0 +1,3 @@
+build
+!.vscode/*
+Breakout-RP2040 copy.c
