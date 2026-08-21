@@ -19,9 +19,10 @@ const Nota MELODIA_DERROTA[] = {
 };
 const int MELODIA_DERROTA_N = sizeof(MELODIA_DERROTA) / sizeof(Nota);
 
-// Dos notas cayendo. Muy corta: se toca durante la pausa de 700 ms, asi que
-// tiene que caber sin alargar el juego.
-const Nota MELODIA_VIDA_PERDIDA[] = {
-    {SOL4, 120}, {DO4, 200}
+// Dos notas subiendo: al contrario que perder una vida, completar una linea
+// es un exito. Muy corta: se toca durante la pausa de 700 ms, asi que tiene
+// que caber sin alargar el juego.
+const Nota MELODIA_LINEA[] = {
+    {MI5, 80}, {SOL5, 140}
 };
-const int MELODIA_VIDA_PERDIDA_N = sizeof(MELODIA_VIDA_PERDIDA) / sizeof(Nota);
+const int MELODIA_LINEA_N = sizeof(MELODIA_LINEA) / sizeof(Nota);

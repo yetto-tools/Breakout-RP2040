@@ -1,6 +1,14 @@
 // ============================================================================
-//  BREAKOUT - RP2040 + OLED SSD1306 128x64 (I2C) + joystick analogico
+//  TETRIS - RP2040 + OLED SSD1306 128x64 (I2C) + joystick analogico
 //  C puro, Pico SDK 2.3.0
+//
+//  Nace del Breakout de este mismo repositorio, en su version de dos nucleos:
+//  el CAMPO ocupa el lugar de los ladrillos, la PIEZA que cae se mueve con el
+//  mismo tipo de lectura de joystick que la paleta, y sigue habiendo un solo
+//  nucleo dedicado a la simulacion mientras el otro dibuja y vuelca por DMA
+//  (ver src/pintor.c). Es justo el reparto de trabajo que le sienta bien a
+//  Tetris: el nucleo 0 no tiene que esperar nunca a que el OLED termine de
+//  refrescarse para decidir si una pieza ya toco fondo.
 //
 //  Este archivo es la RAIZ DE COMPOSICION: enciende el hardware y ejecuta el
 //  bucle del NUCLEO 0. No contiene reglas del juego ni codigo de dibujo; solo
@@ -38,12 +46,13 @@
 //
 //  NADA BLOQUEA. Ni el volcado a la pantalla (nucleo 1, por DMA), ni las
 //  melodias (se encadenan solas), ni las esperas del juego: la cuenta atras y
-//  la pausa de vida perdida son estados con hora de caducidad, ver el tipo
-//  Espera mas abajo. El nucleo 0 da una vuelta cada MS_FRAME milisegundos.
+//  la pausa al completar una linea son estados con hora de caducidad, ver el
+//  tipo Espera mas abajo. El nucleo 0 da una vuelta cada MS_FRAME milisegundos.
 //
 //  CONTROLES
-//    joystick eje Y  mueve la paleta (ver main: se elige el eje ahi)
-//    boton SW        empieza la partida / pausa y reanuda
+//    joystick eje X   mueve la pieza a los lados
+//    joystick eje Y   arriba gira la pieza, abajo acelera la caida
+//    boton SW         empieza la partida / pausa y reanuda
 //
 //  UN FRAME (nucleo 0)
 //    1. leer el joystick            (entrada)
@@ -90,7 +99,7 @@
 // es que ahora ese tiempo lo reparten dos CPUs en vez de que una espere a la
 // otra, y que el ritmo es constante en vez de depender de lo que tarde dibujar.
 #define MS_FRAME            28
-#define MS_PAUSA_VIDA      700    // tiempo para leer "VIDA MENOS"
+#define MS_PAUSA_LINEA     700    // tiempo para leer "LINEA"
 #define MS_CUENTA          600    // cuanto se ve cada numero de la cuenta
 
 // Si el bucle se cuelga mas de este tiempo sin dar senales de vida, el
@@ -103,7 +112,7 @@
 typedef enum {
     ESPERA_NADA,
     ESPERA_CUENTA,      // se esta viendo un numero de la cuenta atras
-    ESPERA_VIDA         // se esta viendo el cartel de vida perdida
+    ESPERA_LINEA        // se esta viendo el cartel de "LINEA"
 } Espera;
 
 static absolute_time_t siguiente_frame;
@@ -131,10 +140,9 @@ static void esperar_frame(void) {
 // se borra esta funcion y no hay que tocar juego.c.
 static void sonar_eventos(EventoJuego evento) {
     // Solo un efecto por frame, del mas importante al menos: si en el mismo
-    // paso rompes un ladrillo y tocas un muro, se oye el ladrillo.
-    if      (evento & EVENTO_LADRILLO) sonido_tono(EFECTO_LADRILLO_HZ, EFECTO_LADRILLO_MS);
-    else if (evento & EVENTO_PALETA)   sonido_tono(EFECTO_PALETA_HZ,   EFECTO_PALETA_MS);
-    else if (evento & EVENTO_MURO)     sonido_tono(EFECTO_MURO_HZ,     EFECTO_MURO_MS);
+    // paso una pieza gira y se asienta, se oye que se asento.
+    if      (evento & EVENTO_ASIENTO) sonido_tono(EFECTO_ASIENTO_HZ, EFECTO_ASIENTO_MS);
+    else if (evento & EVENTO_GIRO)    sonido_tono(EFECTO_GIRO_HZ,    EFECTO_GIRO_MS);
 }
 
 // La musica de cada pantalla, solo al ENTRAR en ella.
@@ -158,10 +166,10 @@ int main(void) {
 
     // Deja constancia por USB de que binario esta corriendo. Si el terminal
     // aun no estaba abierto se pierde: la version tambien se ve en el menu.
-    puts("BREAKOUT RP2040 " VERSION_ETIQUETA);
+    puts("TETRIS RP2040 " VERSION_ETIQUETA);
 
-    // rand() sin semilla da SIEMPRE la misma secuencia: la pelota salia hacia
-    // el mismo lado en cada arranque. get_rand_32() saca entropia de verdad
+    // rand() sin semilla da SIEMPRE la misma secuencia: siempre saldrian las
+    // mismas piezas en el mismo orden. get_rand_32() saca entropia de verdad
     // del oscilador en anillo del chip. Se siembra aqui, no en juego.c, para
     // que las reglas del juego sigan sin incluir el SDK.
     srand(get_rand_32());
@@ -216,7 +224,7 @@ int main(void) {
         if (espera != ESPERA_NADA) {
             if (!time_reached(espera_hasta)) { esperar_frame(); continue; }
             if (espera == ESPERA_CUENTA) juego_avanzar_cuenta(&juego);
-            else                         juego_sacar_pelota(&juego);
+            else                         juego_siguiente_pieza(&juego);
             espera = ESPERA_NADA;
             esperar_frame();
             continue;
@@ -268,16 +276,17 @@ int main(void) {
         }
 
         // --- Partida en curso: un paso de simulacion por vuelta ---
-        // Que eje mueve la paleta depende de como este montado el joystick.
-        // El menos invierte el sentido: en este montaje, VRy crece hacia el
-        // lado contrario al que esperamos, y sin el la paleta va al reves.
-        EventoJuego evento = juego_actualizar(&juego, -entrada_eje_y());
+        // Sin inversion de signo todavia: si al probar la placa el joystick
+        // responde al reves (por ejemplo, "arriba" acelera la caida en vez
+        // de girar la pieza), es cuestion de anteponer un menos aqui, igual
+        // que se hizo con la paleta en el Breakout original.
+        EventoJuego evento = juego_actualizar(&juego, entrada_eje_x(), entrada_eje_y());
 
-        if (evento & EVENTO_VIDA_PERDIDA) {
+        if (evento & EVENTO_LINEA) {
             pintor_dibujar(&juego, record, true);
-            sonido_melodia(MELODIA_VIDA_PERDIDA, MELODIA_VIDA_PERDIDA_N);
-            espera_hasta = make_timeout_time_ms(MS_PAUSA_VIDA);
-            espera = ESPERA_VIDA;   // la espera es cosa del hardware, por eso
+            sonido_melodia(MELODIA_LINEA, MELODIA_LINEA_N);
+            espera_hasta = make_timeout_time_ms(MS_PAUSA_LINEA);
+            espera = ESPERA_LINEA;  // la espera es cosa del hardware, por eso
             esperar_frame();        // no vive dentro de juego.c
             continue;
         }

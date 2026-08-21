@@ -34,12 +34,10 @@
 // --- Efectos cortos (frecuencia y duracion en ms) ---
 // Duran poco a proposito: suenan mientras el juego sigue corriendo, asi que
 // no deben taparse unos a otros ni notarse en la fluidez.
-#define EFECTO_LADRILLO_HZ   LA5
-#define EFECTO_LADRILLO_MS   30
-#define EFECTO_PALETA_HZ     MI5
-#define EFECTO_PALETA_MS     25
-#define EFECTO_MURO_HZ       DO4
-#define EFECTO_MURO_MS       20
+#define EFECTO_GIRO_HZ       MI5      // la pieza roto
+#define EFECTO_GIRO_MS       20
+#define EFECTO_ASIENTO_HZ    DO4      // la pieza toco fondo y se fijo
+#define EFECTO_ASIENTO_MS    15
 #define EFECTO_PAUSA_HZ      SOL4
 #define EFECTO_PAUSA_MS      60
 #define EFECTO_CUENTA_HZ     SOL4      // los numeros 1 y 2
@@ -57,7 +55,7 @@ extern const int  MELODIA_VICTORIA_N;
 extern const Nota MELODIA_DERROTA[];
 extern const int  MELODIA_DERROTA_N;
 
-extern const Nota MELODIA_VIDA_PERDIDA[];
-extern const int  MELODIA_VIDA_PERDIDA_N;
+extern const Nota MELODIA_LINEA[];
+extern const int  MELODIA_LINEA_N;
 
 #endif // MUSICA_H

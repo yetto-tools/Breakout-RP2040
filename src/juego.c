@@ -1,40 +1,82 @@
 #include <stdlib.h>           // rand
 #include "juego.h"
-#include "configuracion.h"    // solo por ANCHO / ALTO del campo de juego
 
-#define ZONA_MUERTA   300     // el joystick nunca reposa exacto en el centro
-#define PASO_PALETA   6       // pixeles por frame al fondo del recorrido
+// Cada pieza y cada una de sus 4 rotaciones, como 16 bits: 4 filas de 4 bits.
+// El bit mas significativo de cada fila es la columna 0 de su caja 4x4.
+// Es la misma tabla en todas las implementaciones de Tetris que empaquetan
+// las formas en enteros: no hay nada que "calcular", son los 7 tetrominos.
+static const uint16_t PIEZAS[PIEZA_TIPOS][PIEZA_ROTACIONES] = {
+    { 0x0F00, 0x2222, 0x0F00, 0x2222 },  // I
+    { 0x6600, 0x6600, 0x6600, 0x6600 },  // O (no cambia al girar)
+    { 0x4E00, 0x4640, 0x0E40, 0x4C40 },  // T
+    { 0x6C00, 0x4620, 0x6C00, 0x4620 },  // S
+    { 0xC600, 0x2640, 0xC600, 0x2640 },  // Z
+    { 0x8E00, 0x6440, 0x0E20, 0x44C0 },  // J
+    { 0x2E00, 0x4460, 0x0E80, 0xC440 },  // L
+};
 
-static void poner_ladrillos(Juego *j) {
-    for (int fila = 0; fila < LADRILLO_FILAS; fila++)
-        for (int col = 0; col < LADRILLO_COLUMNAS; col++)
-            j->ladrillos[fila][col] = 1;
-    j->restantes = LADRILLOS_TOTAL;
+int juego_pieza_celda(int tipo, int rotacion, int fila, int columna) {
+    int bit = 15 - (fila * PIEZA_CAJA + columna);
+    return (PIEZAS[tipo][rotacion] >> bit) & 1;
 }
 
-void juego_sacar_pelota(Juego *j) {
-    j->pelota_x = (j->paleta_x + PALETA_ANCHO / 2) * 8;
-    j->pelota_y = (PALETA_Y - 6) * 8;
-    j->velocidad_x = (rand() & 1) ? VELOCIDAD : -VELOCIDAD;  // lado al azar
-    j->velocidad_y = -VELOCIDAD;                             // siempre arriba
+// True si la pieza (en esa posicion y rotacion) se sale del campo o pisa una
+// celda ya ocupada. Por encima del campo (fila negativa) se deja pasar: asi
+// una pieza puede nacer con parte de su caja 4x4 todavia fuera de la vista.
+static int colisiona(const Juego *j, int tipo, int rotacion, int fila, int columna) {
+    for (int f = 0; f < PIEZA_CAJA; f++) {
+        for (int c = 0; c < PIEZA_CAJA; c++) {
+            if (!juego_pieza_celda(tipo, rotacion, f, c)) continue;
+
+            int gf = fila + f, gc = columna + c;
+            if (gc < 0 || gc >= CAMPO_COLUMNAS || gf >= CAMPO_FILAS) return 1;
+            if (gf >= 0 && j->campo[gf][gc]) return 1;
+        }
+    }
+    return 0;
+}
+
+void juego_siguiente_pieza(Juego *j) {
+    j->pieza_tipo     = j->siguiente_tipo;
+    j->siguiente_tipo = rand() % PIEZA_TIPOS;
+    j->pieza_rotacion = 0;
+    j->pieza_fila     = 0;
+    j->pieza_columna  = (CAMPO_COLUMNAS - PIEZA_CAJA) / 2;
+
+    // No cupo ni recien nacida: la torre llego arriba del todo.
+    if (colisiona(j, j->pieza_tipo, 0, j->pieza_fila, j->pieza_columna))
+        j->estado = JUEGO_PERDIDO;
+}
+
+// Deja el campo y el marcador en cero. Lo comparten iniciar() y
+// nueva_partida(): sin este pequeno ayudante habria que repetir ocho
+// asignaciones en los dos sitios.
+static void reiniciar_partida(Juego *j) {
+    for (int f = 0; f < CAMPO_FILAS; f++)
+        for (int c = 0; c < CAMPO_COLUMNAS; c++)
+            j->campo[f][c] = 0;
+
+    j->puntos = 0;
+    j->lineas = 0;
+    j->nivel  = 1;
+
+    j->caida_contador  = 0;
+    j->das_direccion   = 0;
+    j->das_contador    = 0;
+    j->arriba_anterior = 0;
+
+    j->siguiente_tipo = rand() % PIEZA_TIPOS;
+    juego_siguiente_pieza(j);
 }
 
 void juego_iniciar(Juego *j) {
-    j->paleta_x = (ANCHO - PALETA_ANCHO) / 2;
-    j->puntos = 0;
-    j->vidas = VIDAS_INICIALES;
-    poner_ladrillos(j);
-    juego_sacar_pelota(j);
+    reiniciar_partida(j);
     j->cuenta = CUENTA_PRIMERO;
     j->estado = JUEGO_MENU;
 }
 
 void juego_nueva_partida(Juego *j) {
-    j->puntos = 0;
-    j->vidas = VIDAS_INICIALES;
-    j->paleta_x = (ANCHO - PALETA_ANCHO) / 2;
-    poner_ladrillos(j);
-    juego_sacar_pelota(j);
+    reiniciar_partida(j);
     j->cuenta = CUENTA_PRIMERO;
     j->estado = JUEGO_CUENTA;   // no se juega hasta que acabe la cuenta
 }
@@ -52,116 +94,146 @@ void juego_alternar_pausa(Juego *j) {
     // partida vive en la struct, al reanudar sigue exactamente donde estaba.
 }
 
-// Busca un ladrillo vivo que solape con la pelota (coordenadas en PIXELES).
-// Si lo encuentra lo rompe, suma puntos y devuelve 1.
-static int romper_ladrillo(Juego *j, int x, int y) {
-    for (int fila = 0; fila < LADRILLO_FILAS; fila++) {
-        int borde_y = LADRILLO_Y + fila * (LADRILLO_ALTO + LADRILLO_SEPARACION);
-        // Descarta la fila entera si la pelota no la cruza verticalmente.
-        if (y + PELOTA_TAM <= borde_y || y >= borde_y + LADRILLO_ALTO) continue;
-
-        for (int col = 0; col < LADRILLO_COLUMNAS; col++) {
-            if (!j->ladrillos[fila][col]) continue;
-            int borde_x = col * LADRILLO_ANCHO;
-            if (x + PELOTA_TAM <= borde_x ||
-                x >= borde_x + LADRILLO_ANCHO - 1) continue;
-
-            j->ladrillos[fila][col] = 0;
-            j->puntos += PUNTOS_POR_LADRILLO;
-            j->restantes--;
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// Mueve la paleta. El joystick controla VELOCIDAD, no posicion: cuanto mas
-// lo inclinas, mas rapido se desplaza. Dentro de la zona muerta no se mueve.
-static void mover_paleta(Juego *j, int eje_x) {
-    if (eje_x > ZONA_MUERTA || eje_x < -ZONA_MUERTA)
-        j->paleta_x += eje_x * PASO_PALETA / 2048;
-
-    if (j->paleta_x < 0) j->paleta_x = 0;
-    if (j->paleta_x > ANCHO - PALETA_ANCHO) j->paleta_x = ANCHO - PALETA_ANCHO;
-}
-
-// Rebote en la paleta: el punto de impacto decide el angulo de salida.
-// Si le das con el borde izquierdo sale hacia la izquierda, y viceversa.
-static int rebotar_en_paleta(Juego *j) {
-    int px = j->pelota_x / 8;
-    int py = j->pelota_y / 8;
-
-    int baja        = j->velocidad_y > 0;
-    int toca_alto   = py + PELOTA_TAM >= PALETA_Y && py < PALETA_Y + PALETA_ALTO;
-    int toca_ancho  = px + PELOTA_TAM > j->paleta_x &&
-                      px < j->paleta_x + PALETA_ANCHO;
-    if (!(baja && toca_alto && toca_ancho)) return 0;
-
-    j->pelota_y = (PALETA_Y - PELOTA_TAM) * 8;
-    j->velocidad_y = -VELOCIDAD;
-
-    int desvio = (px + PELOTA_TAM / 2) - (j->paleta_x + PALETA_ANCHO / 2);
-    j->velocidad_x = desvio * 20 / (PALETA_ANCHO / 2);
-    // Un rebote totalmente vertical dejaria la pelota rebotando eternamente
-    // en la misma columna, asi que se le fuerza un minimo horizontal.
-    if (j->velocidad_x > -4 && j->velocidad_x < 4)
-        j->velocidad_x = (j->velocidad_x < 0) ? -4 : 4;
-
+// Intenta desplazar la pieza (dc columnas, df filas). Si no cabe en el
+// sitio nuevo, no se mueve y devuelve 0.
+static int mover_pieza(Juego *j, int dc, int df) {
+    int fila = j->pieza_fila + df;
+    int columna = j->pieza_columna + dc;
+    if (colisiona(j, j->pieza_tipo, j->pieza_rotacion, fila, columna)) return 0;
+    j->pieza_fila = fila;
+    j->pieza_columna = columna;
     return 1;
 }
 
-EventoJuego juego_actualizar(Juego *j, int eje_x) {
+// Mueve la pieza a los lados con DAS (delayed auto shift): el primer toque
+// mueve una columna al instante; si se mantiene, espera DAS_INICIAL frames y
+// luego repite cada DAS_REPETICION. Sin esto, mover con un joystick analogico
+// seria: o un salto por cada milisegundo que se aguanta, o solo un paso por
+// empuje entero (hay que soltar y volver a inclinar para cada columna).
+static void mover_pieza_x(Juego *j, int eje_x) {
+    int direccion = 0;
+    if      (eje_x < -ZONA_MUERTA) direccion = -1;
+    else if (eje_x >  ZONA_MUERTA) direccion =  1;
+
+    if (direccion == 0) {
+        j->das_direccion = 0;
+        j->das_contador = 0;
+        return;
+    }
+
+    if (direccion != j->das_direccion) {
+        mover_pieza(j, direccion, 0);
+        j->das_direccion = direccion;
+        j->das_contador = 0;
+        return;
+    }
+
+    j->das_contador++;
+    if (j->das_contador >= DAS_INICIAL &&
+        (j->das_contador - DAS_INICIAL) % DAS_REPETICION == 0)
+        mover_pieza(j, direccion, 0);
+}
+
+// Gira la pieza al siguiente estado de PIEZA_ROTACIONES. Sin "wall kick": si
+// no cabe girada donde esta, sencillamente no gira. Es la version simple del
+// giro (la de los primeros Tetris, antes del Super Rotation System).
+static int girar_pieza(Juego *j) {
+    int nueva = (j->pieza_rotacion + 1) % PIEZA_ROTACIONES;
+    if (colisiona(j, j->pieza_tipo, nueva, j->pieza_fila, j->pieza_columna))
+        return 0;
+    j->pieza_rotacion = nueva;
+    return 1;
+}
+
+// Copia la pieza activa al campo, celda a celda. A partir de aqui deja de
+// existir como "pieza que cae": es parte del paisaje, igual que cualquier
+// otra celda ocupada.
+static void fijar_pieza(Juego *j) {
+    for (int f = 0; f < PIEZA_CAJA; f++) {
+        for (int c = 0; c < PIEZA_CAJA; c++) {
+            if (!juego_pieza_celda(j->pieza_tipo, j->pieza_rotacion, f, c)) continue;
+            int gf = j->pieza_fila + f, gc = j->pieza_columna + c;
+            if (gf >= 0 && gf < CAMPO_FILAS) j->campo[gf][gc] = 1;
+        }
+    }
+}
+
+// Busca filas completas, las borra y baja todo lo de encima. Devuelve
+// cuantas desaparecieron. Tras bajar una fila hay que revisar la MISMA
+// posicion otra vez (ahora tiene lo que antes estaba una fila mas arriba),
+// asi que el indice solo avanza cuando la fila no estaba completa.
+static int limpiar_lineas(Juego *j) {
+    int completas = 0;
+    int f = CAMPO_FILAS - 1;
+
+    while (f >= 0) {
+        int llena = 1;
+        for (int c = 0; c < CAMPO_COLUMNAS; c++)
+            if (!j->campo[f][c]) { llena = 0; break; }
+
+        if (!llena) { f--; continue; }
+
+        completas++;
+        for (int arriba = f; arriba > 0; arriba--)
+            for (int c = 0; c < CAMPO_COLUMNAS; c++)
+                j->campo[arriba][c] = j->campo[arriba - 1][c];
+        for (int c = 0; c < CAMPO_COLUMNAS; c++)
+            j->campo[0][c] = 0;
+    }
+
+    return completas;
+}
+
+// Cuantos frames pasan entre cada descenso por gravedad. Baja con el nivel
+// hasta GRAVEDAD_MINIMA: a partir de ahi ya no se acelera mas.
+static int frames_por_descenso(int nivel) {
+    int f = GRAVEDAD_BASE - (nivel - 1) * GRAVEDAD_PASO;
+    return f < GRAVEDAD_MINIMA ? GRAVEDAD_MINIMA : f;
+}
+
+EventoJuego juego_actualizar(Juego *j, int eje_x, int eje_y) {
     EventoJuego eventos = EVENTO_NADA;
 
-    mover_paleta(j, eje_x);
+    mover_pieza_x(j, eje_x);
 
-    // Los ejes se resuelven por separado. Asi, al chocar con un ladrillo,
-    // sabemos que componente invertir: solo se deshace el eje que causo
-    // el choque, no los dos.
-    int anterior = j->pelota_x;
-    j->pelota_x += j->velocidad_x;
-    if (j->pelota_x < 0) {
-        j->pelota_x = 0;
-        j->velocidad_x = -j->velocidad_x;                 // muro izquierdo
-        eventos |= EVENTO_MURO;
-    }
-    if (j->pelota_x > (ANCHO - PELOTA_TAM) * 8) {
-        j->pelota_x = (ANCHO - PELOTA_TAM) * 8;
-        j->velocidad_x = -j->velocidad_x;                 // muro derecho
-        eventos |= EVENTO_MURO;
-    }
-    if (romper_ladrillo(j, j->pelota_x / 8, j->pelota_y / 8)) {
-        j->pelota_x = anterior;
-        j->velocidad_x = -j->velocidad_x;
-        eventos |= EVENTO_LADRILLO;
-    }
+    int arriba_ahora = eje_y < -ZONA_MUERTA;
+    if (arriba_ahora && !j->arriba_anterior && girar_pieza(j))
+        eventos |= EVENTO_GIRO;
+    j->arriba_anterior = arriba_ahora;
 
-    anterior = j->pelota_y;
-    j->pelota_y += j->velocidad_y;
-    if (j->pelota_y < MURO_SUPERIOR * 8) {
-        j->pelota_y = MURO_SUPERIOR * 8;
-        j->velocidad_y = -j->velocidad_y;                 // techo
-        eventos |= EVENTO_MURO;
-    }
-    if (romper_ladrillo(j, j->pelota_x / 8, j->pelota_y / 8)) {
-        j->pelota_y = anterior;
-        j->velocidad_y = -j->velocidad_y;
-        eventos |= EVENTO_LADRILLO;
+    int abajo = eje_y > ZONA_MUERTA;
+    int intervalo = abajo ? CAIDA_RAPIDA : frames_por_descenso(j->nivel);
+
+    j->caida_contador++;
+    if (j->caida_contador < intervalo) return eventos;
+    j->caida_contador = 0;
+
+    if (mover_pieza(j, 0, 1)) return eventos;   // sigue cayendo, nada mas que hacer
+
+    // Tocó fondo: se fija, se comprueban lineas y se decide que pasa despues.
+    fijar_pieza(j);
+    eventos |= EVENTO_ASIENTO;
+
+    int completas = limpiar_lineas(j);
+    if (completas == 0) {
+        juego_siguiente_pieza(j);   // caso normal: la siguiente pieza entra ya
+        return eventos;
     }
 
-    if (rebotar_en_paleta(j)) eventos |= EVENTO_PALETA;
+    // 100/300/500/800 puntos por 1/2/3/4 lineas a la vez, escalado por nivel:
+    // limpiar varias de golpe vale muchisimo mas que limpiarlas una a una.
+    static const int PUNTOS_POR_LINEAS[5] = { 0, 100, 300, 500, 800 };
+    j->puntos += PUNTOS_POR_LINEAS[completas] * j->nivel;
+    j->lineas += completas;
 
-    // La pelota se escapo por abajo.
-    if (j->pelota_y / 8 > ALTO) {
-        j->vidas--;
-        if (j->vidas <= 0) {
-            j->estado = JUEGO_PERDIDO;
-            return eventos;
-        }
-        return eventos | EVENTO_VIDA_PERDIDA;  // main pausa y saca de nuevo
+    j->nivel = 1 + j->lineas / LINEAS_POR_NIVEL;
+    if (j->nivel >= NIVEL_MAXIMO) {
+        j->nivel = NIVEL_MAXIMO;
+        j->estado = JUEGO_GANADO;
+        return eventos;   // partida terminada: sin pausa de "LINEA", va al cartel final
     }
 
-    if (j->restantes == 0) j->estado = JUEGO_GANADO;
-
-    return eventos;
+    // La siguiente pieza no entra todavia: main pausa un instante mostrando
+    // el aviso de linea, y la trae el cuando esa pausa termine.
+    return eventos | EVENTO_LINEA;
 }

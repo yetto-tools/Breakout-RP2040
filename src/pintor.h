@@ -37,7 +37,7 @@ void pintor_iniciar(void);
 // Devuelve false si la cola estaba llena, es decir, si el nucleo 1 todavia
 // anda con los frames anteriores. Ese frame simplemente no se pinta; la
 // simulacion no se para por eso.
-bool pintor_dibujar(const Juego *j, int record, bool vida_perdida);
+bool pintor_dibujar(const Juego *j, int record, bool linea);
 
 // Cuantos frames lleva pintados el nucleo 1. main lo vigila para saber si
 // sigue vivo: el watchdog es uno solo para todo el chip, y si lo refrescara
