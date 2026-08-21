@@ -1,6 +1,12 @@
 // ============================================================================
-//  BREAKOUT - RP2040 + OLED SSD1306 128x64 (I2C) + joystick analogico
+//  PONG - RP2040 + OLED SSD1306 128x64 (I2C) + joystick analogico
 //  C puro, Pico SDK 2.3.0
+//
+//  Nace del Breakout de este mismo repositorio: la paleta del jugador (abajo,
+//  horizontal, movida con el joystick) es literalmente la misma. Se le añade
+//  una segunda paleta arriba, manejada por una IA sencilla, y los ladrillos
+//  desaparecen: techo y suelo pasan de ser "muro" y "fin de vida" a ser la
+//  porteria de cada lado.
 //
 //  Este archivo es la RAIZ DE COMPOSICION: enciende el hardware y ejecuta el
 //  bucle del NUCLEO 0. No contiene reglas del juego ni codigo de dibujo; solo
@@ -38,7 +44,7 @@
 //
 //  NADA BLOQUEA. Ni el volcado a la pantalla (nucleo 1, por DMA), ni las
 //  melodias (se encadenan solas), ni las esperas del juego: la cuenta atras y
-//  la pausa de vida perdida son estados con hora de caducidad, ver el tipo
+//  la pausa tras cada punto son estados con hora de caducidad, ver el tipo
 //  Espera mas abajo. El nucleo 0 da una vuelta cada MS_FRAME milisegundos.
 //
 //  CONTROLES
@@ -90,7 +96,7 @@
 // es que ahora ese tiempo lo reparten dos CPUs en vez de que una espere a la
 // otra, y que el ritmo es constante en vez de depender de lo que tarde dibujar.
 #define MS_FRAME            28
-#define MS_PAUSA_VIDA      700    // tiempo para leer "VIDA MENOS"
+#define MS_PAUSA_PUNTO     700    // tiempo para leer "PUNTO"
 #define MS_CUENTA          600    // cuanto se ve cada numero de la cuenta
 
 // Si el bucle se cuelga mas de este tiempo sin dar senales de vida, el
@@ -103,7 +109,7 @@
 typedef enum {
     ESPERA_NADA,
     ESPERA_CUENTA,      // se esta viendo un numero de la cuenta atras
-    ESPERA_VIDA         // se esta viendo el cartel de vida perdida
+    ESPERA_PUNTO        // se esta viendo el cartel de "PUNTO"
 } Espera;
 
 static absolute_time_t siguiente_frame;
@@ -131,10 +137,9 @@ static void esperar_frame(void) {
 // se borra esta funcion y no hay que tocar juego.c.
 static void sonar_eventos(EventoJuego evento) {
     // Solo un efecto por frame, del mas importante al menos: si en el mismo
-    // paso rompes un ladrillo y tocas un muro, se oye el ladrillo.
-    if      (evento & EVENTO_LADRILLO) sonido_tono(EFECTO_LADRILLO_HZ, EFECTO_LADRILLO_MS);
-    else if (evento & EVENTO_PALETA)   sonido_tono(EFECTO_PALETA_HZ,   EFECTO_PALETA_MS);
-    else if (evento & EVENTO_MURO)     sonido_tono(EFECTO_MURO_HZ,     EFECTO_MURO_MS);
+    // paso rebotas en una paleta y tocas una pared, se oye la paleta.
+    if      (evento & EVENTO_PALETA) sonido_tono(EFECTO_PALETA_HZ, EFECTO_PALETA_MS);
+    else if (evento & EVENTO_MURO)   sonido_tono(EFECTO_MURO_HZ,   EFECTO_MURO_MS);
 }
 
 // La musica de cada pantalla, solo al ENTRAR en ella.
@@ -158,7 +163,7 @@ int main(void) {
 
     // Deja constancia por USB de que binario esta corriendo. Si el terminal
     // aun no estaba abierto se pierde: la version tambien se ve en el menu.
-    puts("BREAKOUT RP2040 " VERSION_ETIQUETA);
+    puts("PONG RP2040 " VERSION_ETIQUETA);
 
     // rand() sin semilla da SIEMPRE la misma secuencia: la pelota salia hacia
     // el mismo lado en cada arranque. get_rand_32() saca entropia de verdad
@@ -273,11 +278,11 @@ int main(void) {
         // lado contrario al que esperamos, y sin el la paleta va al reves.
         EventoJuego evento = juego_actualizar(&juego, -entrada_eje_y());
 
-        if (evento & EVENTO_VIDA_PERDIDA) {
+        if (evento & (EVENTO_PUNTO_JUGADOR | EVENTO_PUNTO_IA)) {
             pintor_dibujar(&juego, record, true);
-            sonido_melodia(MELODIA_VIDA_PERDIDA, MELODIA_VIDA_PERDIDA_N);
-            espera_hasta = make_timeout_time_ms(MS_PAUSA_VIDA);
-            espera = ESPERA_VIDA;   // la espera es cosa del hardware, por eso
+            sonido_melodia(MELODIA_PUNTO, MELODIA_PUNTO_N);
+            espera_hasta = make_timeout_time_ms(MS_PAUSA_PUNTO);
+            espera = ESPERA_PUNTO;  // la espera es cosa del hardware, por eso
             esperar_frame();        // no vive dentro de juego.c
             continue;
         }

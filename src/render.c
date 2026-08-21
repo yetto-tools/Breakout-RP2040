@@ -4,8 +4,6 @@
 #include "configuracion.h"
 
 #define MARCADOR_ALTO   8    // franja superior reservada al marcador
-#define VIDA_TAM        4    // lado del cuadrito que representa una vida
-#define VIDA_PASO       6    // separacion entre cuadritos
 #define CARTEL_Y       40    // altura de los avisos sobre la partida
 #define CUENTA_ESCALA   5    // el numero de la cuenta atras, x5 (25 x 35 px)
 #define CUENTA_MARGEN   6    // hueco que se borra alrededor del numero
@@ -18,38 +16,29 @@ static void formatear_puntos(char *destino, int puntos) {
     destino[2] = (char)('0' + puntos % 10);
 }
 
-// Franja superior: puntos a la izquierda, vidas a la derecha, linea divisoria.
+// Franja superior: tantos del jugador a la izquierda, tantos de la IA a la
+// derecha (los mismos lados que ocupan sus paletas abajo y arriba en el
+// campo), linea divisoria debajo.
 static void dibujar_marcador(const Juego *j) {
-    char texto[4];
-    formatear_puntos(texto, j->puntos);
-    texto[3] = '\0';
-    fuente_texto(0, 0, texto);
-
-    for (int i = 0; i < j->vidas; i++)
-        lienzo_rectangulo(ANCHO - VIDA_TAM - i * VIDA_PASO, 1,
-                          VIDA_TAM, VIDA_TAM);
+    char jugador = (char)('0' + j->puntos);
+    char ia      = (char)('0' + j->puntos_ia);
+    fuente_caracter(0, 0, jugador);
+    fuente_caracter(ANCHO - FUENTE_ANCHO, 0, ia);
 
     for (int x = 0; x < ANCHO; x++) lienzo_punto(x, MARCADOR_ALTO, 1);
 }
 
-// Campo de juego: ladrillos vivos, paleta y pelota.
+// Campo de juego: las dos paletas y la pelota. Sin ladrillos: el techo y el
+// suelo del Breakout son ahora la porteria de cada paleta.
 static void dibujar_campo(const Juego *j) {
-    for (int fila = 0; fila < LADRILLO_FILAS; fila++)
-        for (int col = 0; col < LADRILLO_COLUMNAS; col++)
-            if (j->ladrillos[fila][col])
-                lienzo_rectangulo(
-                    col * LADRILLO_ANCHO,
-                    LADRILLO_Y + fila * (LADRILLO_ALTO + LADRILLO_SEPARACION),
-                    LADRILLO_ANCHO - 1,      // el -1 deja el hueco vertical
-                    LADRILLO_ALTO);
-
     lienzo_rectangulo(j->paleta_x, PALETA_Y, PALETA_ANCHO, PALETA_ALTO);
+    lienzo_rectangulo(j->paleta_ia_x, PALETA_IA_Y, PALETA_ANCHO, PALETA_ALTO);
     lienzo_rectangulo(j->pelota_x / 8, j->pelota_y / 8,
                       PELOTA_TAM, PELOTA_TAM);   // de subpixeles a pixeles
 }
 
 // Cartel sobre la partida: hace hueco borrando una franja y la enmarca con
-// dos lineas, para que el texto se lea aunque haya ladrillos detras.
+// dos lineas, para que el texto se lea aunque el campo siga detras.
 static void dibujar_cartel(int y, const char *texto) {
     int alto = FUENTE_ALTO + 6;
     lienzo_borrar_rectangulo(0, y - 3, ANCHO, alto);
@@ -68,8 +57,8 @@ static void dibujar_cuenta(int numero) {
     int x = (ANCHO - ancho) / 2;
     int y = (ALTO  - alto)  / 2;
 
-    // Hueco en negro y marco, para que el numero no se confunda con los
-    // ladrillos que hay debajo.
+    // Hueco en negro y marco, para que el numero no se confunda con las
+    // paletas o la pelota que hay detras.
     int mx = x - CUENTA_MARGEN, my = y - CUENTA_MARGEN;
     int mw = ancho + CUENTA_MARGEN * 2, mh = alto + CUENTA_MARGEN * 2;
     lienzo_borrar_rectangulo(mx, my, mw, mh);
@@ -82,7 +71,7 @@ static void dibujar_cuenta(int numero) {
 }
 
 static void dibujar_titulo(void) {
-    fuente_texto_centrado(8, "BREAKOUT");
+    fuente_texto_centrado(8, "PONG");
     fuente_texto_centrado(18, "RP2040");
     fuente_texto_centrado(28, "ERICK RASHON");
 }
@@ -94,11 +83,13 @@ static void dibujar_record(int y, int record) {
     fuente_texto_centrado(y, texto);
 }
 
+// Marcador final: "5 - 3", jugador primero para que se lea igual que arriba.
 static void dibujar_final(const Juego *j) {
     fuente_texto_centrado(14, j->estado == JUEGO_GANADO ? "GANASTE"
                                                         : "GAME OVER");
-    char texto[] = "SCORE 000";
-    formatear_puntos(texto + 6, j->puntos);
+    char texto[] = "0 - 0";
+    texto[0] = (char)('0' + j->puntos);
+    texto[4] = (char)('0' + j->puntos_ia);
     fuente_texto_centrado(30, texto);
 }
 
@@ -141,9 +132,9 @@ void render_dibujar(const Juego *j, int record) {
     }
 }
 
-void render_vida_perdida(const Juego *j) {
+void render_punto(const Juego *j) {
     lienzo_limpiar();
     dibujar_marcador(j);
     dibujar_campo(j);
-    dibujar_cartel(CARTEL_Y, "VIDA MENOS");
+    dibujar_cartel(CARTEL_Y, "PUNTO");
 }

@@ -26,7 +26,7 @@
 // juego.h sigue sin saber que existe una memoria persistente.
 void render_dibujar(const Juego *j, int record);
 
-// La partida con el aviso de vida perdida encima, para la pausa breve.
-void render_vida_perdida(const Juego *j);
+// La partida con el aviso de "PUNTO" encima, para la pausa breve tras cada tanto.
+void render_punto(const Juego *j);
 
 #endif // RENDER_H

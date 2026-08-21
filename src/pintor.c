@@ -18,7 +18,7 @@
 typedef struct {
     Juego juego;
     int   record;
-    bool  vida_perdida;
+    bool  punto;
 } Cuadro;
 
 static queue_t cola;
@@ -36,8 +36,8 @@ static void nucleo1_principal(void) {
         Cuadro c;
         queue_remove_blocking(&cola, &c);   // duerme hasta que haya trabajo
 
-        if (c.vida_perdida) render_vida_perdida(&c.juego);
-        else                render_dibujar(&c.juego, c.record);
+        if (c.punto) render_punto(&c.juego);
+        else         render_dibujar(&c.juego, c.record);
 
         pantalla_volcar_async(lienzo_buffer());
         latidos++;                          // "he pintado un frame mas"
@@ -55,11 +55,11 @@ void pintor_iniciar(void) {
     multicore_launch_core1(nucleo1_principal);
 }
 
-bool pintor_dibujar(const Juego *j, int record, bool vida_perdida) {
+bool pintor_dibujar(const Juego *j, int record, bool punto) {
     Cuadro c;
-    c.juego        = *j;                    // la copia, aqui
-    c.record       = record;
-    c.vida_perdida = vida_perdida;
+    c.juego  = *j;                          // la copia, aqui
+    c.record = record;
+    c.punto  = punto;
 
     // try_add y no add_blocking: si el nucleo 1 va retrasado preferimos perder
     // un frame antes que frenar la simulacion esperandolo.
