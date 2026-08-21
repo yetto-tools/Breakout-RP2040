@@ -34,12 +34,10 @@
 // --- Efectos cortos (frecuencia y duracion en ms) ---
 // Duran poco a proposito: suenan mientras el juego sigue corriendo, asi que
 // no deben taparse unos a otros ni notarse en la fluidez.
-#define EFECTO_LADRILLO_HZ   LA5
-#define EFECTO_LADRILLO_MS   30
-#define EFECTO_PALETA_HZ     MI5
-#define EFECTO_PALETA_MS     25
-#define EFECTO_MURO_HZ       DO4
-#define EFECTO_MURO_MS       20
+#define EFECTO_COMIDA_HZ     LA5       // pieza comida: agudo y muy corto
+#define EFECTO_COMIDA_MS     30
+#define EFECTO_ACELERA_HZ    DO6       // escalon de velocidad: avisa del cambio
+#define EFECTO_ACELERA_MS    90
 #define EFECTO_PAUSA_HZ      SOL4
 #define EFECTO_PAUSA_MS      60
 #define EFECTO_CUENTA_HZ     SOL4      // los numeros 1 y 2

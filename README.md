@@ -1,6 +1,10 @@
-# Breakout - RP2040
+# Snake - RP2040
 
-Breakout para Raspberry Pi Pico con pantalla OLED SSD1306 128×64 por I2C y
+> **Rama `snake`.** Este es el Snake. La rama `optimized` tiene el Breakout,
+> del que salió todo esto. Ver [§11](#11-la-rama-snake) para qué cambia
+> exactamente entre uno y otro — que es menos de lo que parece.
+
+Snake para Raspberry Pi Pico con pantalla OLED SSD1306 128×64 por I2C y
 joystick analógico. C puro sobre el Pico SDK 2.3.0, sin bibliotecas externas:
 el driver de la pantalla, la fuente de letras y el juego están escritos desde
 cero.
@@ -17,6 +21,7 @@ cero.
 8. [Guía de cambios](#8-guía-de-cambios)
 9. [Problemas frecuentes](#9-problemas-frecuentes)
 10. [Anexo: entorno de VS Code](#10-anexo-entorno-de-vs-code)
+11. [La rama `snake`](#11-la-rama-snake)
 
 ---
 
@@ -390,19 +395,21 @@ pero no se ve nada** — un fallo clásico y desconcertante.
 
 | Entrada | Efecto |
 |---|---|
-| Joystick eje Y | mueve la paleta |
+| Joystick | gira la serpiente; gana el eje más desplazado |
 | Botón SW | empieza la partida / pausa y reanuda |
 
-Al empezar una partida hay una **cuenta de 1 a 3** antes de que salga la
-pelota, con el campo ya visible detrás.
+La media vuelta se ignora: no puedes comerte el cuello girando 180°.
 
-Y suena: un tono agudo al romper un ladrillo, uno medio al rebotar en la
-paleta, uno grave en los muros, un pitido por cada número de la cuenta, y
-melodías al empezar, ganar y perder.
+Al empezar una partida hay una **cuenta de 1 a 3** antes de que la serpiente
+eche a andar, con el tablero ya visible detrás.
 
-La paleta va en el eje **Y** y no en el X porque en nuestro montaje el
-joystick quedó girado 90°. Eso se decide en una sola línea del `main`
-(ver [§8](#8-guía-de-cambios)), no dentro del juego.
+Y suena: un tono agudo al comer, uno más agudo y largo cada vez que sube la
+velocidad, un pitido por cada número de la cuenta, y melodías al empezar,
+ganar y perder.
+
+En nuestro montaje el joystick quedó **girado 90°**, así que el eje horizontal
+lo manda `VRy`. Eso se corrige con tres banderas en `src/configuracion.h`, no
+dentro del juego (ver [§11](#la-orientación-del-joystick)).
 
 ---
 
@@ -1904,3 +1911,133 @@ Select-String -Path build\CMakeCache.txt -Pattern '^CMAKE_GENERATOR:|^CMAKE_C_CO
 Debe decir **Ninja** y apuntar a
 `.../toolchain/15_2_Rel1/bin/arm-none-eabi-gcc.exe`. Si dice *Visual Studio*,
 borra `build/` y vuelve a configurar con `-G Ninja`.
+
+---
+
+## 11. La rama `snake`
+
+Esta rama sustituye el Breakout por un Snake **sin tocar un solo driver**. Es
+la prueba práctica de que la separación en capas de la
+[§3](#3-cómo-está-organizado-el-código) servía para algo: si el juego no sabe
+que existe un OLED, cambiar de juego no debería obligar a reescribir el OLED.
+
+### Qué cambia y qué no
+
+| Módulo | Estado |
+|---|---|
+| `lienzo`, `fuente` | **sin tocar** |
+| `pantalla`, `entrada`, `sonido`, `pintor`, `almacen` | **sin tocar** |
+| `juego.h/.c` | reescrito — las reglas del Snake |
+| `render.c` | reescrito — serpiente, comida, título |
+| `musica.h` | dos efectos renombrados (`COMIDA`, `ACELERA`) |
+| `Breakout-RP2040.c` | 4 líneas: los dos ejes, `juego_reaparecer()`, sonidos |
+| `CMakeLists.txt` | **sin tocar** — mismos archivos, mismo target |
+
+Los cinco drivers, que son la mitad del código y todo el trato con el
+hardware, siguen exactamente igual. El `main` cambia en cuatro líneas porque
+la interfaz de `juego.h` se mantuvo a propósito: mismos estados, mismos
+eventos, mismas funciones.
+
+> El ejecutable se sigue llamando `Breakout-RP2040` para no romper `build/`,
+> las tareas de VS Code y `launch.json`. Renombrarlo obliga a tocar los cinco
+> JSON de `.vscode/` y a borrar `build/` entero.
+
+### La rejilla
+
+El Snake no usa subpíxeles ni ángulos: se mueve de celda en celda sobre una
+rejilla de **32 × 13** celdas de 4 × 4 px. El tablero empieza en `y = 10`,
+justo bajo la barra del marcador, y ocupa hasta `y = 61`.
+
+Trabajar en celdas y no en píxeles hace que las colisiones sean comparaciones
+de enteros exactas: o dos celdas son la misma o no lo son, sin márgenes ni
+redondeos. Es la diferencia más profunda con el Breakout, donde la pelota se
+movía en octavos de píxel y las colisiones había que resolverlas un eje cada
+vez ([§5.4](#54-las-colisiones-se-resuelven-un-eje-cada-vez)).
+
+### El cuerpo es un anillo, no una lista
+
+Es el único truco no obvio del módulo. Si el cuerpo fuera una lista que se
+desplaza, cada paso habría que mover cientos de celdas una posición — trabajo
+proporcional a lo larga que esté la serpiente, justo cuando el juego va más
+rápido.
+
+En vez de eso, el cuerpo vive en un array circular y solo se mueve el **índice
+de la cabeza**:
+
+```c
+j->cabeza = indice(j->cabeza, -1);      // un hueco atrás en el anillo
+j->cuerpo[j->cabeza].c = c;
+j->cuerpo[j->cabeza].f = f;
+```
+
+La cola no se borra: deja de contar sola al quedar fuera de `largo`. Crecer es
+sumar uno a `largo` y no hacer nada más. **Avanzar cuesta lo mismo con 3
+celdas que con 400.**
+
+### Tres detalles de las reglas
+
+**El giro se apunta, no se aplica.** El joystick se lee todos los frames, pero
+la serpiente solo avanza cada `pasos` frames. Si el giro se aplicara al
+instante, un golpe rápido en diagonal podría meter dos giros entre dos pasos y
+doblar la serpiente sobre su propio cuello. Guardando solo la última
+intención (`pedida`), entre paso y paso hay un giro como mucho.
+
+**La media vuelta se ignora**, comparando contra la dirección *real* y no
+contra la pedida: es la que estará vigente cuando el giro llegue a aplicarse.
+
+**La última celda del cuerpo no mata.** En el mismo paso en que la cabeza
+entra en una casilla, la cola sale de la suya. Sin esa salvedad, ir pegado a
+la propia cola mataría sin motivo aparente.
+
+### La orientación del joystick
+
+El Snake es el primer juego que usa **los dos ejes**, y ahí salió a la luz algo
+que el Breakout tenía escondido: **el módulo está montado girado 90°**. Quien
+manda en el eje horizontal es `VRy`, no `VRx`.
+
+La pista estaba en el código anterior. El Breakout movía la paleta en
+horizontal con `-entrada_eje_y()`, cosa que pasa desapercibida cuando solo
+usas un eje: parece una elección arbitraria y funciona igual. Al añadir el
+segundo eje deja de ser inocua, y las direcciones salen cruzadas.
+
+No se arregla en el juego. Cómo esté montado el mando es **cableado**, así que
+vive en `src/configuracion.h` como tres banderas:
+
+```c
+#define JOY_INTERCAMBIAR   1    // VRy manda en horizontal
+#define JOY_INVERTIR_H     1    // intercambia izquierda y derecha
+#define JOY_INVERTIR_V     1    // intercambia arriba y abajo
+```
+
+Las aplica `leer_mando()` en el `main`, que traduce las dos lecturas crudas del
+ADC a «horizontal» y «vertical» tal y como los ve el jugador. `juego.c` recibe
+siempre los ejes ya puestos del derecho y no sabe que existe un cableado.
+
+Si cambias de módulo o lo montas de otra forma, se ajusta **una bandera cada
+vez**, sin tocar lógica:
+
+| Síntoma | Bandera |
+|---|---|
+| Muevo en horizontal y va en vertical | `JOY_INTERCAMBIAR` |
+| Empujo a la derecha y va a la izquierda | `JOY_INVERTIR_H` |
+| Empujo hacia abajo y sube | `JOY_INVERTIR_V` |
+
+Los tres valores de arriba están confirmados contra el montaje real. Ojo con
+`JOY_INVERTIR_V`: es el único que no se podía deducir del Breakout, porque
+aquel juego nunca usó el eje vertical.
+
+### Velocidad
+
+Arranca a 6 frames por celda (~168 ms) y baja un frame cada 4 piezas, hasta un
+tope de 2 frames (~56 ms). El escalón suena distinto de la comida, para que se
+note el cambio de ritmo.
+
+### Qué se conserva del Breakout
+
+Vidas, cuenta atrás, pausa, récord en flash y la máquina de estados entera.
+Chocar resta una vida y devuelve la serpiente al centro
+(`juego_reaparecer()`); con la última se pasa a `JUEGO_PERDIDO`. Llenar el
+tablero es `JUEGO_GANADO`, y el cartel dice `PERFECTO`.
+
+El menú muestra `SNAKE S1` como etiqueta de versión, así que se distingue de un
+vistazo de los binarios de la otra rama.

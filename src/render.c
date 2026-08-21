@@ -32,24 +32,48 @@ static void dibujar_marcador(const Juego *j) {
     for (int x = 0; x < ANCHO; x++) lienzo_punto(x, MARCADOR_ALTO, 1);
 }
 
-// Campo de juego: ladrillos vivos, paleta y pelota.
-static void dibujar_campo(const Juego *j) {
-    for (int fila = 0; fila < LADRILLO_FILAS; fila++)
-        for (int col = 0; col < LADRILLO_COLUMNAS; col++)
-            if (j->ladrillos[fila][col])
-                lienzo_rectangulo(
-                    col * LADRILLO_ANCHO,
-                    LADRILLO_Y + fila * (LADRILLO_ALTO + LADRILLO_SEPARACION),
-                    LADRILLO_ANCHO - 1,      // el -1 deja el hueco vertical
-                    LADRILLO_ALTO);
+// De coordenadas de rejilla a pixeles. Se dibuja CELDA-1 y no CELDA para
+// dejar un pixel de aire entre casillas: sin ese hueco la serpiente se ve como
+// una barra maciza y no se distinguen los segmentos.
+static void dibujar_celda(int c, int f) {
+    lienzo_rectangulo(REJILLA_X0 + c * CELDA,
+                      REJILLA_Y0 + f * CELDA,
+                      CELDA - 1, CELDA - 1);
+}
 
-    lienzo_rectangulo(j->paleta_x, PALETA_Y, PALETA_ANCHO, PALETA_ALTO);
-    lienzo_rectangulo(j->pelota_x / 8, j->pelota_y / 8,
-                      PELOTA_TAM, PELOTA_TAM);   // de subpixeles a pixeles
+// La comida se dibuja hueca (un marco de 1 px) para que no se confunda con un
+// segmento del cuerpo, que va macizo.
+static void dibujar_comida(const Juego *j) {
+    int x = REJILLA_X0 + j->comida.c * CELDA;
+    int y = REJILLA_Y0 + j->comida.f * CELDA;
+    int lado = CELDA - 1;
+
+    lienzo_rectangulo(x, y, lado, 1);
+    lienzo_rectangulo(x, y + lado - 1, lado, 1);
+    lienzo_rectangulo(x, y, 1, lado);
+    lienzo_rectangulo(x + lado - 1, y, 1, lado);
+}
+
+// La serpiente entera. La cabeza se marca con un punto en el centro para que
+// se vea hacia donde va cuando esta enroscada.
+static void dibujar_serpiente(const Juego *j) {
+    for (int i = 0; i < j->largo; i++) {
+        Celda s = juego_segmento(j, i);
+        dibujar_celda(s.c, s.f);
+    }
+
+    Celda cabeza = juego_segmento(j, 0);
+    lienzo_punto(REJILLA_X0 + cabeza.c * CELDA + 1,
+                 REJILLA_Y0 + cabeza.f * CELDA + 1, 0);
+}
+
+static void dibujar_campo(const Juego *j) {
+    dibujar_comida(j);
+    dibujar_serpiente(j);
 }
 
 // Cartel sobre la partida: hace hueco borrando una franja y la enmarca con
-// dos lineas, para que el texto se lea aunque haya ladrillos detras.
+// dos lineas, para que el texto se lea aunque haya cuerpo detras.
 static void dibujar_cartel(int y, const char *texto) {
     int alto = FUENTE_ALTO + 6;
     lienzo_borrar_rectangulo(0, y - 3, ANCHO, alto);
@@ -60,16 +84,14 @@ static void dibujar_cartel(int y, const char *texto) {
     fuente_texto_centrado(y, texto);
 }
 
-// El numero de la cuenta atras, grande y en el centro, con el campo de juego
-// visible detras para que se vea donde va a salir la pelota.
+// El numero de la cuenta atras, grande y en el centro, con el tablero visible
+// detras para que se vea donde va a salir la serpiente.
 static void dibujar_cuenta(int numero) {
     int ancho = FUENTE_ANCHO * CUENTA_ESCALA;
     int alto  = FUENTE_ALTO  * CUENTA_ESCALA;
     int x = (ANCHO - ancho) / 2;
     int y = (ALTO  - alto)  / 2;
 
-    // Hueco en negro y marco, para que el numero no se confunda con los
-    // ladrillos que hay debajo.
     int mx = x - CUENTA_MARGEN, my = y - CUENTA_MARGEN;
     int mw = ancho + CUENTA_MARGEN * 2, mh = alto + CUENTA_MARGEN * 2;
     lienzo_borrar_rectangulo(mx, my, mw, mh);
@@ -82,7 +104,7 @@ static void dibujar_cuenta(int numero) {
 }
 
 static void dibujar_titulo(void) {
-    fuente_texto_centrado(8, "BREAKOUT");
+    fuente_texto_centrado(8, "SNAKE");
     fuente_texto_centrado(18, "RP2040");
     fuente_texto_centrado(28, "ERICK RASHON");
 }
@@ -95,7 +117,7 @@ static void dibujar_record(int y, int record) {
 }
 
 static void dibujar_final(const Juego *j) {
-    fuente_texto_centrado(14, j->estado == JUEGO_GANADO ? "GANASTE"
+    fuente_texto_centrado(14, j->estado == JUEGO_GANADO ? "PERFECTO"
                                                         : "GAME OVER");
     char texto[] = "SCORE 000";
     formatear_puntos(texto + 6, j->puntos);

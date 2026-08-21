@@ -1,167 +1,230 @@
-#include <stdlib.h>           // rand
+// ============================================================================
+//  juego.c - Las reglas del Snake. Ni una linea de hardware.
+// ============================================================================
+#include <stdlib.h>     // rand
 #include "juego.h"
-#include "configuracion.h"    // solo por ANCHO / ALTO del campo de juego
 
-#define ZONA_MUERTA   300     // el joystick nunca reposa exacto en el centro
-#define PASO_PALETA   6       // pixeles por frame al fondo del recorrido
-
-static void poner_ladrillos(Juego *j) {
-    for (int fila = 0; fila < LADRILLO_FILAS; fila++)
-        for (int col = 0; col < LADRILLO_COLUMNAS; col++)
-            j->ladrillos[fila][col] = 1;
-    j->restantes = LADRILLOS_TOTAL;
+// --- El anillo ---------------------------------------------------------------
+//
+// El cuerpo vive en un array circular. 'cabeza' es el indice de la celda mas
+// nueva; las anteriores se recorren hacia atras dando la vuelta al llegar a
+// cero. Avanzar es escribir una celda nueva y mover el indice: la cola se
+// "olvida" sola al quedar fuera de 'largo', sin mover ni un byte.
+static int indice(int base, int atras) {
+    int i = (base - atras) % CELDAS_TOTAL;
+    return i < 0 ? i + CELDAS_TOTAL : i;
 }
 
-void juego_sacar_pelota(Juego *j) {
-    j->pelota_x = (j->paleta_x + PALETA_ANCHO / 2) * 8;
-    j->pelota_y = (PALETA_Y - 6) * 8;
-    j->velocidad_x = (rand() & 1) ? VELOCIDAD : -VELOCIDAD;  // lado al azar
-    j->velocidad_y = -VELOCIDAD;                             // siempre arriba
+Celda juego_segmento(const Juego *j, int i) {
+    return j->cuerpo[indice(j->cabeza, i)];
+}
+
+bool juego_hay_cuerpo(const Juego *j, int c, int f) {
+    for (int i = 0; i < j->largo; i++) {
+        Celda s = juego_segmento(j, i);
+        if (s.c == c && s.f == f) return true;
+    }
+    return false;
+}
+
+// --- Comida ------------------------------------------------------------------
+//
+// Se sortea una celda libre. Repetir el sorteo hasta acertar es rapidisimo
+// mientras quede sitio de sobra, pero degenera cuando la serpiente ocupa casi
+// todo el tablero: con 5 huecos libres de 416, la mayoria de tiros fallan.
+// Por eso, si el sorteo no acierta en unos cuantos intentos, se pasa a
+// recorrer el tablero y coger el primer hueco. Asi nunca se cuelga.
+static void poner_comida(Juego *j) {
+    if (j->largo >= CELDAS_TOTAL) return;      // tablero lleno: no cabe
+
+    for (int intento = 0; intento < 64; intento++) {
+        int c = rand() % COLUMNAS;
+        int f = rand() % FILAS;
+        if (!juego_hay_cuerpo(j, c, f)) {
+            j->comida.c = (uint8_t)c;
+            j->comida.f = (uint8_t)f;
+            return;
+        }
+    }
+
+    for (int f = 0; f < FILAS; f++)
+        for (int c = 0; c < COLUMNAS; c++)
+            if (!juego_hay_cuerpo(j, c, f)) {
+                j->comida.c = (uint8_t)c;
+                j->comida.f = (uint8_t)f;
+                return;
+            }
+}
+
+// --- Arranque ----------------------------------------------------------------
+
+// Coloca una serpiente corta en el centro, mirando a la derecha. Se escribe
+// de cola a cabeza para que los indices del anillo queden en orden.
+static void colocar_serpiente(Juego *j) {
+    int c = COLUMNAS / 2;
+    int f = FILAS / 2;
+
+    j->cabeza = 0;
+    j->largo  = LARGO_INICIAL;
+
+    for (int i = 0; i < LARGO_INICIAL; i++) {
+        // i = 0 es la cabeza, asi que los siguientes van quedando a su
+        // izquierda: la serpiente nace ya estirada y apuntando a la derecha.
+        j->cuerpo[indice(0, i)].c = (uint8_t)(c - i);
+        j->cuerpo[indice(0, i)].f = (uint8_t)f;
+    }
+
+    j->direccion = DIR_DERECHA;
+    j->pedida    = DIR_DERECHA;
+    j->espera    = j->pasos;
 }
 
 void juego_iniciar(Juego *j) {
-    j->paleta_x = (ANCHO - PALETA_ANCHO) / 2;
-    j->puntos = 0;
-    j->vidas = VIDAS_INICIALES;
-    poner_ladrillos(j);
-    juego_sacar_pelota(j);
-    j->cuenta = CUENTA_PRIMERO;
-    j->estado = JUEGO_MENU;
+    j->puntos  = 0;
+    j->vidas   = VIDAS_INICIALES;
+    j->pasos   = PASOS_INICIAL;
+    j->comidas = 0;
+    j->cuenta  = CUENTA_PRIMERO;
+    j->estado  = JUEGO_MENU;
+    colocar_serpiente(j);
+    poner_comida(j);
 }
 
 void juego_nueva_partida(Juego *j) {
-    j->puntos = 0;
-    j->vidas = VIDAS_INICIALES;
-    j->paleta_x = (ANCHO - PALETA_ANCHO) / 2;
-    poner_ladrillos(j);
-    juego_sacar_pelota(j);
-    j->cuenta = CUENTA_PRIMERO;
-    j->estado = JUEGO_CUENTA;   // no se juega hasta que acabe la cuenta
+    j->puntos  = 0;
+    j->vidas   = VIDAS_INICIALES;
+    j->pasos   = PASOS_INICIAL;
+    j->comidas = 0;
+    j->cuenta  = CUENTA_PRIMERO;
+    colocar_serpiente(j);
+    poner_comida(j);
+    j->estado = JUEGO_CUENTA;
+}
+
+void juego_reaparecer(Juego *j) {
+    if (j->vidas <= 0) {
+        j->estado = JUEGO_PERDIDO;
+        return;
+    }
+    colocar_serpiente(j);
+    poner_comida(j);
+    j->estado = JUEGO_JUGANDO;
 }
 
 void juego_avanzar_cuenta(Juego *j) {
     if (j->estado != JUEGO_CUENTA) return;
-    j->cuenta++;
-    if (j->cuenta > CUENTA_ULTIMO) j->estado = JUEGO_JUGANDO;
+
+    if (j->cuenta >= CUENTA_ULTIMO) {
+        j->cuenta = CUENTA_PRIMERO;
+        j->estado = JUEGO_JUGANDO;
+    } else {
+        j->cuenta++;
+    }
 }
 
 void juego_alternar_pausa(Juego *j) {
     if      (j->estado == JUEGO_JUGANDO) j->estado = JUEGO_PAUSADO;
     else if (j->estado == JUEGO_PAUSADO) j->estado = JUEGO_JUGANDO;
-    // Congelar es literalmente no llamar a juego_actualizar: como toda la
-    // partida vive en la struct, al reanudar sigue exactamente donde estaba.
 }
 
-// Busca un ladrillo vivo que solape con la pelota (coordenadas en PIXELES).
-// Si lo encuentra lo rompe, suma puntos y devuelve 1.
-static int romper_ladrillo(Juego *j, int x, int y) {
-    for (int fila = 0; fila < LADRILLO_FILAS; fila++) {
-        int borde_y = LADRILLO_Y + fila * (LADRILLO_ALTO + LADRILLO_SEPARACION);
-        // Descarta la fila entera si la pelota no la cruza verticalmente.
-        if (y + PELOTA_TAM <= borde_y || y >= borde_y + LADRILLO_ALTO) continue;
+// --- Giros -------------------------------------------------------------------
+//
+// El giro se APUNTA y no se aplica hasta el proximo avance. Si se aplicara al
+// instante, un golpe rapido de joystick en diagonal podria meter dos giros
+// entre dos pasos y hacer que la serpiente se doblara sobre su propio cuello.
+// Guardando solo la ultima intencion, entre paso y paso siempre hay un giro
+// como mucho.
+static EventoJuego leer_giro(Juego *j, int eje_x, int eje_y) {
+    Direccion nueva = j->pedida;
 
-        for (int col = 0; col < LADRILLO_COLUMNAS; col++) {
-            if (!j->ladrillos[fila][col]) continue;
-            int borde_x = col * LADRILLO_ANCHO;
-            if (x + PELOTA_TAM <= borde_x ||
-                x >= borde_x + LADRILLO_ANCHO - 1) continue;
+    // Gana el eje mas desplazado: con el mando en diagonal hay que elegir uno.
+    int ax = eje_x < 0 ? -eje_x : eje_x;
+    int ay = eje_y < 0 ? -eje_y : eje_y;
 
-            j->ladrillos[fila][col] = 0;
-            j->puntos += PUNTOS_POR_LADRILLO;
-            j->restantes--;
-            return 1;
-        }
-    }
-    return 0;
+    if (ax < ZONA_MUERTA && ay < ZONA_MUERTA) return EVENTO_NADA;
+
+    if (ax >= ay) nueva = eje_x > 0 ? DIR_DERECHA : DIR_IZQUIERDA;
+    else          nueva = eje_y > 0 ? DIR_ARRIBA  : DIR_ABAJO;
+
+    // Media vuelta seria comerse el cuello: se ignora. Se compara contra la
+    // direccion REAL, no contra la pedida, porque es la que estara vigente
+    // cuando el giro llegue a aplicarse.
+    if (nueva == DIRECCION_OPUESTA(j->direccion)) return EVENTO_NADA;
+    if (nueva == j->pedida) return EVENTO_NADA;
+
+    j->pedida = nueva;
+    return EVENTO_GIRO;
 }
 
-// Mueve la paleta. El joystick controla VELOCIDAD, no posicion: cuanto mas
-// lo inclinas, mas rapido se desplaza. Dentro de la zona muerta no se mueve.
-static void mover_paleta(Juego *j, int eje_x) {
-    if (eje_x > ZONA_MUERTA || eje_x < -ZONA_MUERTA)
-        j->paleta_x += eje_x * PASO_PALETA / 2048;
+// --- Un paso -----------------------------------------------------------------
 
-    if (j->paleta_x < 0) j->paleta_x = 0;
-    if (j->paleta_x > ANCHO - PALETA_ANCHO) j->paleta_x = ANCHO - PALETA_ANCHO;
-}
+EventoJuego juego_actualizar(Juego *j, int eje_x, int eje_y) {
+    if (j->estado != JUEGO_JUGANDO) return EVENTO_NADA;
 
-// Rebote en la paleta: el punto de impacto decide el angulo de salida.
-// Si le das con el borde izquierdo sale hacia la izquierda, y viceversa.
-static int rebotar_en_paleta(Juego *j) {
-    int px = j->pelota_x / 8;
-    int py = j->pelota_y / 8;
+    EventoJuego evento = leer_giro(j, eje_x, eje_y);
 
-    int baja        = j->velocidad_y > 0;
-    int toca_alto   = py + PELOTA_TAM >= PALETA_Y && py < PALETA_Y + PALETA_ALTO;
-    int toca_ancho  = px + PELOTA_TAM > j->paleta_x &&
-                      px < j->paleta_x + PALETA_ANCHO;
-    if (!(baja && toca_alto && toca_ancho)) return 0;
+    // El joystick se lee todos los frames (asi el mando responde al momento),
+    // pero la serpiente solo avanza cuando toca.
+    if (--j->espera > 0) return evento;
+    j->espera = j->pasos;
 
-    j->pelota_y = (PALETA_Y - PELOTA_TAM) * 8;
-    j->velocidad_y = -VELOCIDAD;
+    j->direccion = j->pedida;
 
-    int desvio = (px + PELOTA_TAM / 2) - (j->paleta_x + PALETA_ANCHO / 2);
-    j->velocidad_x = desvio * 20 / (PALETA_ANCHO / 2);
-    // Un rebote totalmente vertical dejaria la pelota rebotando eternamente
-    // en la misma columna, asi que se le fuerza un minimo horizontal.
-    if (j->velocidad_x > -4 && j->velocidad_x < 4)
-        j->velocidad_x = (j->velocidad_x < 0) ? -4 : 4;
+    Celda cabeza = juego_segmento(j, 0);
+    int c = cabeza.c;
+    int f = cabeza.f;
 
-    return 1;
-}
-
-EventoJuego juego_actualizar(Juego *j, int eje_x) {
-    EventoJuego eventos = EVENTO_NADA;
-
-    mover_paleta(j, eje_x);
-
-    // Los ejes se resuelven por separado. Asi, al chocar con un ladrillo,
-    // sabemos que componente invertir: solo se deshace el eje que causo
-    // el choque, no los dos.
-    int anterior = j->pelota_x;
-    j->pelota_x += j->velocidad_x;
-    if (j->pelota_x < 0) {
-        j->pelota_x = 0;
-        j->velocidad_x = -j->velocidad_x;                 // muro izquierdo
-        eventos |= EVENTO_MURO;
-    }
-    if (j->pelota_x > (ANCHO - PELOTA_TAM) * 8) {
-        j->pelota_x = (ANCHO - PELOTA_TAM) * 8;
-        j->velocidad_x = -j->velocidad_x;                 // muro derecho
-        eventos |= EVENTO_MURO;
-    }
-    if (romper_ladrillo(j, j->pelota_x / 8, j->pelota_y / 8)) {
-        j->pelota_x = anterior;
-        j->velocidad_x = -j->velocidad_x;
-        eventos |= EVENTO_LADRILLO;
+    switch (j->direccion) {
+        case DIR_ARRIBA:    f--; break;
+        case DIR_ABAJO:     f++; break;
+        case DIR_IZQUIERDA: c--; break;
+        case DIR_DERECHA:   c++; break;
     }
 
-    anterior = j->pelota_y;
-    j->pelota_y += j->velocidad_y;
-    if (j->pelota_y < MURO_SUPERIOR * 8) {
-        j->pelota_y = MURO_SUPERIOR * 8;
-        j->velocidad_y = -j->velocidad_y;                 // techo
-        eventos |= EVENTO_MURO;
-    }
-    if (romper_ladrillo(j, j->pelota_x / 8, j->pelota_y / 8)) {
-        j->pelota_y = anterior;
-        j->velocidad_y = -j->velocidad_y;
-        eventos |= EVENTO_LADRILLO;
-    }
-
-    if (rebotar_en_paleta(j)) eventos |= EVENTO_PALETA;
-
-    // La pelota se escapo por abajo.
-    if (j->pelota_y / 8 > ALTO) {
+    // Choque contra el muro.
+    if (c < 0 || c >= COLUMNAS || f < 0 || f >= FILAS) {
         j->vidas--;
-        if (j->vidas <= 0) {
-            j->estado = JUEGO_PERDIDO;
-            return eventos;
-        }
-        return eventos | EVENTO_VIDA_PERDIDA;  // main pausa y saca de nuevo
+        return evento | EVENTO_VIDA_PERDIDA;
     }
 
-    if (j->restantes == 0) j->estado = JUEGO_GANADO;
+    // Choque contra el propio cuerpo. La ULTIMA celda no cuenta: en el mismo
+    // paso en que la cabeza entra, la cola sale, asi que perseguirse de cerca
+    // es legal. Sin esta salvedad, girar pegado a la cola mataria sin motivo.
+    for (int i = 0; i < j->largo - 1; i++) {
+        Celda s = juego_segmento(j, i);
+        if (s.c == c && s.f == f) {
+            j->vidas--;
+            return evento | EVENTO_VIDA_PERDIDA;
+        }
+    }
 
-    return eventos;
+    bool come = (c == j->comida.c && f == j->comida.f);
+
+    // Avanzar: una celda nueva en la cabeza. Si no ha comido, 'largo' se queda
+    // igual y la celda del final deja de contar automaticamente; si ha comido,
+    // 'largo' crece y esa celda se conserva. La cola nunca se mueve.
+    j->cabeza = indice(j->cabeza, -1);
+    j->cuerpo[j->cabeza].c = (uint8_t)c;
+    j->cuerpo[j->cabeza].f = (uint8_t)f;
+
+    if (!come) return evento;
+
+    if (j->largo < CELDAS_TOTAL) j->largo++;
+    j->puntos += PUNTOS_POR_COMIDA;
+    j->comidas++;
+    evento |= EVENTO_COMIDA;
+
+    if (j->largo >= CELDAS_TOTAL) {     // no cabe nada mas: partida perfecta
+        j->estado = JUEGO_GANADO;
+        return evento;
+    }
+
+    // Cada COMIDAS_POR_NIVEL piezas, un frame menos entre pasos.
+    if (j->comidas % COMIDAS_POR_NIVEL == 0 && j->pasos > PASOS_MINIMO) {
+        j->pasos--;
+        evento |= EVENTO_ACELERA;
+    }
+
+    poner_comida(j);
+    return evento;
 }

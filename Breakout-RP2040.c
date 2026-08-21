@@ -1,6 +1,12 @@
 // ============================================================================
-//  BREAKOUT - RP2040 + OLED SSD1306 128x64 (I2C) + joystick analogico
+//  SNAKE - RP2040 + OLED SSD1306 128x64 (I2C) + joystick analogico
 //  C puro, Pico SDK 2.3.0
+//
+//  Comparte toda la infraestructura con el Breakout de la rama 'optimized':
+//  lienzo, fuente, pantalla, entrada, sonido, pintor y almacen son los mismos
+//  archivos sin tocar. Lo unico que cambia son las REGLAS (juego.*) y el
+//  ASPECTO (render.*), que es justo lo que la separacion en capas prometia:
+//  cambiar de juego sin reescribir un solo driver.
 //
 //  Este archivo es la RAIZ DE COMPOSICION: enciende el hardware y ejecuta el
 //  bucle del NUCLEO 0. No contiene reglas del juego ni codigo de dibujo; solo
@@ -42,7 +48,8 @@
 //  Espera mas abajo. El nucleo 0 da una vuelta cada MS_FRAME milisegundos.
 //
 //  CONTROLES
-//    joystick eje Y  mueve la paleta (ver main: se elige el eje ahi)
+//    joystick        gira la serpiente; gana el eje mas desplazado, y la
+//                    media vuelta se ignora para no comerse el cuello
 //    boton SW        empieza la partida / pausa y reanuda
 //
 //  UN FRAME (nucleo 0)
@@ -130,11 +137,27 @@ static void esperar_frame(void) {
 // reglas (juego.h) y el altavoz (sonido.h). Si algun dia quitas el buzzer,
 // se borra esta funcion y no hay que tocar juego.c.
 static void sonar_eventos(EventoJuego evento) {
-    // Solo un efecto por frame, del mas importante al menos: si en el mismo
-    // paso rompes un ladrillo y tocas un muro, se oye el ladrillo.
-    if      (evento & EVENTO_LADRILLO) sonido_tono(EFECTO_LADRILLO_HZ, EFECTO_LADRILLO_MS);
-    else if (evento & EVENTO_PALETA)   sonido_tono(EFECTO_PALETA_HZ,   EFECTO_PALETA_MS);
-    else if (evento & EVENTO_MURO)     sonido_tono(EFECTO_MURO_HZ,     EFECTO_MURO_MS);
+    // Solo un efecto por frame, del mas importante al menos: comer y acelerar
+    // caen en el mismo paso cada cuatro piezas, y ahi manda el aceleron.
+    //
+    // EVENTO_GIRO no suena: un pitido por cada golpe de joystick seria un
+    // martilleo constante. Se deja disponible por si algun dia interesa.
+    if      (evento & EVENTO_ACELERA) sonido_tono(EFECTO_ACELERA_HZ, EFECTO_ACELERA_MS);
+    else if (evento & EVENTO_COMIDA)  sonido_tono(EFECTO_COMIDA_HZ,  EFECTO_COMIDA_MS);
+}
+
+// Convierte las dos lecturas crudas del ADC en "horizontal" y "vertical" tal y
+// como los ve el jugador. Todo lo que dependa de COMO este montado el modulo
+// se resuelve aqui y en configuracion.h; juego.c recibe siempre dos ejes ya
+// puestos del derecho y no sabe nada de cableados.
+static void leer_mando(int *horizontal, int *vertical) {
+    int x = entrada_eje_x();
+    int y = entrada_eje_y();
+
+    if (JOY_INTERCAMBIAR) { int t = x; x = y; y = t; }
+
+    *horizontal = JOY_INVERTIR_H ? -x : x;
+    *vertical   = JOY_INVERTIR_V ? -y : y;
 }
 
 // La musica de cada pantalla, solo al ENTRAR en ella.
@@ -158,7 +181,7 @@ int main(void) {
 
     // Deja constancia por USB de que binario esta corriendo. Si el terminal
     // aun no estaba abierto se pierde: la version tambien se ve en el menu.
-    puts("BREAKOUT RP2040 " VERSION_ETIQUETA);
+    puts("SNAKE RP2040 " VERSION_ETIQUETA);
 
     // rand() sin semilla da SIEMPRE la misma secuencia: la pelota salia hacia
     // el mismo lado en cada arranque. get_rand_32() saca entropia de verdad
@@ -216,7 +239,7 @@ int main(void) {
         if (espera != ESPERA_NADA) {
             if (!time_reached(espera_hasta)) { esperar_frame(); continue; }
             if (espera == ESPERA_CUENTA) juego_avanzar_cuenta(&juego);
-            else                         juego_sacar_pelota(&juego);
+            else                         juego_reaparecer(&juego);
             espera = ESPERA_NADA;
             esperar_frame();
             continue;
@@ -268,10 +291,13 @@ int main(void) {
         }
 
         // --- Partida en curso: un paso de simulacion por vuelta ---
-        // Que eje mueve la paleta depende de como este montado el joystick.
-        // El menos invierte el sentido: en este montaje, VRy crece hacia el
-        // lado contrario al que esperamos, y sin el la paleta va al reves.
-        EventoJuego evento = juego_actualizar(&juego, -entrada_eje_y());
+        // El Snake usa los DOS ejes: el juego elige el mas desplazado y lo
+        // convierte en un giro. Como esta montado el mando es cosa de
+        // leer_mando(), no del juego.
+        int horizontal, vertical;
+        leer_mando(&horizontal, &vertical);
+
+        EventoJuego evento = juego_actualizar(&juego, horizontal, vertical);
 
         if (evento & EVENTO_VIDA_PERDIDA) {
             pintor_dibujar(&juego, record, true);
