@@ -87,6 +87,13 @@ static void dibujar_titulo(void) {
     fuente_texto_centrado(28, "ERICK RASHON");
 }
 
+// El record guardado en flash. Se dibuja igual en el menu y en el final.
+static void dibujar_record(int y, int record) {
+    char texto[] = "RECORD 000";
+    formatear_puntos(texto + 7, record);
+    fuente_texto_centrado(y, texto);
+}
+
 static void dibujar_final(const Juego *j) {
     fuente_texto_centrado(14, j->estado == JUEGO_GANADO ? "GANASTE"
                                                         : "GAME OVER");
@@ -95,7 +102,7 @@ static void dibujar_final(const Juego *j) {
     fuente_texto_centrado(30, texto);
 }
 
-void render_dibujar(const Juego *j) {
+void render_dibujar(const Juego *j, int record) {
     lienzo_limpiar();
 
     switch (j->estado) {
@@ -119,12 +126,16 @@ void render_dibujar(const Juego *j) {
 
         case JUEGO_MENU:
             dibujar_titulo();
-            fuente_texto_centrado(52, "PULSA SW");
+            dibujar_record(41, record);
+            fuente_texto_centrado(49, "PULSA SW");
+            // Ultima linea util del panel: 57 + FUENTE_ALTO = 64 justo.
+            fuente_texto_centrado(57, VERSION_ETIQUETA);
             break;
 
         case JUEGO_PERDIDO:
         case JUEGO_GANADO:
             dibujar_final(j);
+            dibujar_record(41, record);
             fuente_texto_centrado(52, "PULSA SW");
             break;
     }

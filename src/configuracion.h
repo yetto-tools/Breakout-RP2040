@@ -15,6 +15,15 @@
 #ifndef CONFIGURACION_H
 #define CONFIGURACION_H
 
+// --- Version del firmware ---
+// Sirve para saber de un vistazo que binario esta cargado en la placa: se
+// dibuja en el menu y se manda por el puerto serie al arrancar. La fuente 5x7
+// solo tiene digitos y mayusculas, asi que nada de puntos ni minusculas.
+//   V1   un nucleo, volcado I2C bloqueante
+//   V2   dos nucleos, volcado por DMA, record en flash, watchdog
+//   V2A  reloj de vuelta a 125 MHz y antirrebote del boton por reposo
+#define VERSION_ETIQUETA   "V2A 2CPU DMA"
+
 // --- Bus I2C de la pantalla ---
 #define I2C_PUERTO      i2c0
 #define I2C_SDA         8

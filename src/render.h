@@ -6,7 +6,11 @@
 //  completo el aspecto del juego, este es el unico archivo que tocarias.
 //
 //  Nadie aqui habla con la pantalla: solo se pinta en RAM. El volcado por I2C
-//  lo hace main llamando a pantalla_volcar().
+//  lo hace src/pintor.c, llamando a pantalla_volcar_async().
+//
+//  QUIEN LO LLAMA: corre en el NUCLEO 1 (ver src/pintor.h). No hizo falta
+//  cambiar nada aqui para eso: sigue siendo una funcion pura, sin estado
+//  propio y sin incluir el SDK.
 // ============================================================================
 #ifndef RENDER_H
 #define RENDER_H
@@ -16,7 +20,11 @@
 // Limpia el lienzo y dibuja lo que toque segun el estado: la pantalla de
 // titulo, la partida en curso (con el cartel de PAUSA si esta congelada) o
 // el mensaje de final de partida.
-void render_dibujar(const Juego *j);
+//
+// El record llega por parametro y no dentro de Juego a proposito: es un dato
+// que vive en la flash (ver almacen.h), no una regla de la partida. Asi
+// juego.h sigue sin saber que existe una memoria persistente.
+void render_dibujar(const Juego *j, int record);
 
 // La partida con el aviso de vida perdida encima, para la pausa breve.
 void render_vida_perdida(const Juego *j);

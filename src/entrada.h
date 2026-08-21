@@ -1,13 +1,25 @@
 // ============================================================================
-//  entrada.h - Joystick analogico: eje X por ADC y pulsador por GPIO.
-//  Traduce el hardware a numeros que el juego entiende, sin interpretarlos.
+//  entrada.h - Joystick analogico: ejes por ADC + DMA y pulsador por
+//  interrupcion. Traduce el hardware a numeros que el juego entiende, sin
+//  interpretarlos.
+//
+//  Los ejes se leen en modo "round-robin": el ADC alterna solo entre los dos
+//  canales y el DMA va sacando cada muestra de su FIFO, sin que la CPU pida
+//  conversiones ni espere a que terminen. entrada_eje_x/y() nunca bloquean:
+//  devuelven el ultimo promedio ya calculado y, de paso, comprueban si hay
+//  una tanda nueva lista para promediar la siguiente. Detalle en src/entrada.c.
 // ============================================================================
 #ifndef ENTRADA_H
 #define ENTRADA_H
 
 #include <stdbool.h>
 
-// Configura el ADC y el pin del pulsador (con pull-up interna).
+// Configura primero el pulsador (interrupcion + pull-up interna) y despues
+// el ADC en modo round-robin + DMA. Ese orden es a proposito: si el ADC
+// tardara o fallara al iniciar, el boton ya estaria listo. Termina con una
+// espera CON TOPE (50 ms) a la primera tanda de muestras, para que los ejes
+// den un valor valido desde la primera llamada sin arriesgarse a colgar el
+// programa si esa tanda nunca llega.
 void entrada_iniciar(void);
 
 // Posicion de cada eje centrada en cero: -2048 .. +2047.

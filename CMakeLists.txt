@@ -46,6 +46,8 @@ add_executable(Breakout-RP2040
     src/render.c
     src/sonido.c
     src/musica.c
+    src/almacen.c
+    src/pintor.c
 )
 
 pico_set_program_name(Breakout-RP2040 "Breakout-RP2040")
@@ -58,9 +60,18 @@ pico_enable_stdio_usb(Breakout-RP2040 1)
 # Add the standard library to the build
 target_link_libraries(Breakout-RP2040
     pico_stdlib
+    pico_rand              # semilla de verdad para rand(), del ROSC
     hardware_i2c
     hardware_adc
     hardware_pwm
+    hardware_dma           # volcado del OLED y lectura del joystick, sin CPU
+    hardware_flash         # record persistente (src/almacen.c)
+    hardware_sync          # secciones criticas frente a la interrupcion
+    hardware_clocks        # set_sys_clock_khz
+    hardware_watchdog      # reinicio si el bucle se cuelga
+    pico_multicore         # nucleo 1: render + volcado (src/pintor.c)
+    pico_util               # queue_t, la cola entre los dos nucleos
+    pico_flash              # flash_safe_execute: flash segura con dos nucleos
 )
 
 # Add the standard include files to the build

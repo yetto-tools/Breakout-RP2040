@@ -8,14 +8,16 @@
 //    Un buzzer PASIVO no tiene oscilador: suena a la frecuencia con la que tu
 //    le muevas el pin. Por eso podemos tocar notas, y por eso usamos PWM.
 //
-//  Los efectos NO bloquean: sonido_tono() arranca la nota y vuelve enseguida,
-//  para no frenar el bucle del juego. Quien lo use debe llamar a
-//  sonido_actualizar() en cada vuelta para que la nota se calle a su hora.
+//  NADA de este modulo bloquea: ni los efectos ni las melodias. sonido_tono()
+//  y sonido_melodia() solo programan lo que hay que oir y vuelven enseguida.
+//  Quien lo use debe llamar a sonido_actualizar() a menudo (varias veces por
+//  frame si puede) para que las notas se callen y se encadenen a su hora.
 // ============================================================================
 #ifndef SONIDO_H
 #define SONIDO_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
 // Una nota de una melodia. 'hz' a 0 es un silencio.
 typedef struct {
@@ -29,14 +31,20 @@ void sonido_iniciar(void);
 // Arranca una nota y vuelve inmediatamente (no bloquea).
 void sonido_tono(unsigned hz, unsigned ms);
 
-// Apaga la nota si ya se le acabo el tiempo. Llamar una vez por frame.
+// Apaga la nota que ya cumplio su tiempo y encadena la siguiente de la
+// melodia. Es el motor del modulo: sin llamarlo, el sonido se queda colgado.
 void sonido_actualizar(void);
 
 // Corta el sonido ahora mismo.
 void sonido_silencio(void);
 
-// Toca una melodia entera. Esta SI bloquea, asi que solo se usa en las
-// pantallas donde el juego esta parado (menu, victoria, derrota).
+// Empieza a tocar una melodia y vuelve inmediatamente. Las notas van saliendo
+// desde sonido_actualizar(), asi que el juego sigue corriendo mientras suena.
+// Un sonido_tono() posterior la corta: solo suena una cosa a la vez.
 void sonido_melodia(const Nota *notas, int cantidad);
+
+// true mientras queda melodia por tocar. Sirve para no pisar una fanfarria
+// con otra, no para bloquear esperandola.
+bool sonido_ocupado(void);
 
 #endif // SONIDO_H
