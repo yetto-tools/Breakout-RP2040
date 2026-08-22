@@ -75,6 +75,8 @@ static void dibujar_campo(const Juego *j) {
         uint16_t color = j->powerup_tipo == POWERUP_PALETA    ? COLOR_CIAN :
                          j->powerup_tipo == POWERUP_LENTO     ? COLOR_AZUL :
                          j->powerup_tipo == POWERUP_MULTIBOLA ? COLOR_MAGENTA :
+                         j->powerup_tipo == POWERUP_RAPIDO    ? COLOR_NARANJA :
+                         j->powerup_tipo == POWERUP_PALETA_CORTA ? COLOR_ROJO :
                                                                COLOR_VERDE;
         lienzo_color(color);
         lienzo_rectangulo(j->powerup_x, j->powerup_y,
@@ -82,6 +84,12 @@ static void dibujar_campo(const Juego *j) {
         lienzo_color(COLOR_BLANCO);
         if (j->powerup_tipo == POWERUP_PALETA) {
             lienzo_rectangulo(j->powerup_x + 2, j->powerup_y + 5, 8, 2);
+        } else if (j->powerup_tipo == POWERUP_PALETA_CORTA) {
+            lienzo_rectangulo(j->powerup_x + 4, j->powerup_y + 5, 4, 2);
+        } else if (j->powerup_tipo == POWERUP_RAPIDO) {
+            lienzo_rectangulo(j->powerup_x + 2, j->powerup_y + 3, 2, 6);
+            lienzo_rectangulo(j->powerup_x + 6, j->powerup_y + 3, 2, 6);
+            lienzo_rectangulo(j->powerup_x + 4, j->powerup_y + 5, 6, 2);
         } else if (j->powerup_tipo == POWERUP_MULTIBOLA) {
             lienzo_rectangulo(j->powerup_x + 2, j->powerup_y + 4, 3, 3);
             lienzo_rectangulo(j->powerup_x + 7, j->powerup_y + 4, 3, 3);

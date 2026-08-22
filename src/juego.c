@@ -83,7 +83,7 @@ static int romper_ladrillo(Juego *j, int x, int y) {
 
             if (j->powerup_tipo == POWERUP_NINGUNO &&
                 rand() % POWERUP_PROBABILIDAD == 0) {
-                j->powerup_tipo = (TipoPowerup)(1 + rand() % 4);
+                j->powerup_tipo = (TipoPowerup)(1 + rand() % 6);
                 j->powerup_x = borde_x + (LADRILLO_ANCHO - POWERUP_TAM) / 2;
                 j->powerup_y = borde_y + LADRILLO_ALTO;
             }
@@ -118,14 +118,16 @@ static int rebotar_en_paleta(Juego *j, int *pelota_x, int *pelota_y,
     if (!(baja && toca_alto && toca_ancho)) return 0;
 
     *pelota_y = (PALETA_Y - PELOTA_TAM) * 8;
-    *velocidad_y = -VELOCIDAD;
+    *velocidad_y = -*velocidad_y;
 
     int desvio = (px + PELOTA_TAM / 2) - (j->paleta_x + j->paleta_ancho / 2);
-    *velocidad_x = desvio * 20 / (j->paleta_ancho / 2);
+    int velocidad_lateral = abs(*velocidad_y);
+    *velocidad_x = desvio * velocidad_lateral / (j->paleta_ancho / 2);
     // Un rebote totalmente vertical dejaria la pelota rebotando eternamente
     // en la misma columna, asi que se le fuerza un minimo horizontal.
-    if (*velocidad_x > -8 && *velocidad_x < 8)
-        *velocidad_x = (*velocidad_x < 0) ? -8 : 8;
+    int minimo_lateral = velocidad_lateral / 4;
+    if (*velocidad_x > -minimo_lateral && *velocidad_x < minimo_lateral)
+        *velocidad_x = (*velocidad_x < 0) ? -minimo_lateral : minimo_lateral;
 
     return 1;
 }
@@ -143,9 +145,10 @@ static EventoJuego actualizar_powerup(Juego *j) {
         TipoPowerup tipo = j->powerup_tipo;
         reiniciar_powerup(j);
 
-        if (tipo == POWERUP_PALETA) {
+        if (tipo == POWERUP_PALETA || tipo == POWERUP_PALETA_CORTA) {
             int centro = j->paleta_x + j->paleta_ancho / 2;
-            j->paleta_ancho = PALETA_ANCHO_POWERUP;
+            j->paleta_ancho = tipo == POWERUP_PALETA ? PALETA_ANCHO_POWERUP
+                                                     : PALETA_ANCHO_CORTA;
             j->paleta_x = centro - j->paleta_ancho / 2;
             if (j->paleta_x < CAMPO_X_MIN) j->paleta_x = CAMPO_X_MIN;
             if (j->paleta_x > CAMPO_X_MAX - j->paleta_ancho)
@@ -160,6 +163,10 @@ static EventoJuego actualizar_powerup(Juego *j) {
             if (j->pelota2_activa) {
                 j->velocidad2_x = j->velocidad2_x * 3 / 4;
                 j->velocidad2_y = j->velocidad2_y * 3 / 4;
+                if (j->velocidad2_x > -8 && j->velocidad2_x < 8)
+                    j->velocidad2_x = j->velocidad2_x < 0 ? -8 : 8;
+                if (j->velocidad2_y > -16 && j->velocidad2_y < 16)
+                    j->velocidad2_y = j->velocidad2_y < 0 ? -16 : 16;
             }
         } else if (tipo == POWERUP_VIDA && j->vidas < VIDAS_MAXIMAS) {
             j->vidas++;
@@ -169,8 +176,25 @@ static EventoJuego actualizar_powerup(Juego *j) {
             j->velocidad2_x = -j->velocidad_x;
             j->velocidad2_y = j->velocidad_y;
             j->pelota2_activa = 1;
+        } else if (tipo == POWERUP_RAPIDO) {
+            j->velocidad_x = j->velocidad_x * 5 / 4;
+            j->velocidad_y = j->velocidad_y * 5 / 4;
+            if (j->velocidad_x > 48) j->velocidad_x = 48;
+            if (j->velocidad_x < -48) j->velocidad_x = -48;
+            if (j->velocidad_y > 48) j->velocidad_y = 48;
+            if (j->velocidad_y < -48) j->velocidad_y = -48;
+            if (j->pelota2_activa) {
+                j->velocidad2_x = j->velocidad2_x * 5 / 4;
+                j->velocidad2_y = j->velocidad2_y * 5 / 4;
+                if (j->velocidad2_x > 48) j->velocidad2_x = 48;
+                if (j->velocidad2_x < -48) j->velocidad2_x = -48;
+                if (j->velocidad2_y > 48) j->velocidad2_y = 48;
+                if (j->velocidad2_y < -48) j->velocidad2_y = -48;
+            }
         }
-        return EVENTO_POWERUP;
+        return (tipo == POWERUP_PALETA_CORTA || tipo == POWERUP_RAPIDO)
+                   ? EVENTO_POWERUP_MALO
+                   : EVENTO_POWERUP;
     }
 
     if (j->powerup_y >= ALTO) reiniciar_powerup(j);

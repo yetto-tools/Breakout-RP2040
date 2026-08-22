@@ -30,6 +30,7 @@
 // --- Paleta y pelota ---
 #define PALETA_ANCHO        56
 #define PALETA_ANCHO_POWERUP 80
+#define PALETA_ANCHO_CORTA  36
 #define PALETA_ALTO         10
 #define PALETA_Y            250
 #define PELOTA_TAM          8       // coincide con SPRITE_PELOTA_LADO
@@ -67,7 +68,9 @@ typedef enum {
     POWERUP_PALETA,
     POWERUP_LENTO,
     POWERUP_VIDA,
-    POWERUP_MULTIBOLA
+    POWERUP_MULTIBOLA,
+    POWERUP_PALETA_CORTA,
+    POWERUP_RAPIDO
 } TipoPowerup;
 
 // Lo que ha ocurrido en el ultimo paso. Son BANDERAS que se combinan con OR,
@@ -84,7 +87,8 @@ typedef enum {
     EVENTO_LADRILLO     = 1 << 1,   // ladrillo roto
     EVENTO_PALETA       = 1 << 2,   // rebote en la paleta
     EVENTO_VIDA_PERDIDA = 1 << 3,   // la pelota se escapo por abajo
-    EVENTO_POWERUP      = 1 << 4    // la paleta recogio una mejora
+    EVENTO_POWERUP      = 1 << 4,   // la paleta recogio una mejora
+    EVENTO_POWERUP_MALO = 1 << 5    // la paleta recogio una penalizacion
 } EventoJuego;
 
 // Todo el estado de la partida en una sola estructura: no hay variables

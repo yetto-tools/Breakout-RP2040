@@ -132,7 +132,7 @@ static void volcar_cambios(const Juego *antes, const Juego *ahora,
     }
 
 
-    if (evento & EVENTO_POWERUP)
+    if (evento & (EVENTO_POWERUP | EVENTO_POWERUP_MALO))
         agregar_banda(bandas, &cantidad, MARGEN_SEGURO_Y, MURO_SUPERIOR);
 
     const uint16_t *buffer = lienzo_buffer();
@@ -148,7 +148,9 @@ static void volcar_cambios(const Juego *antes, const Juego *ahora,
 static void sonar_eventos(EventoJuego evento) {
     // Solo un efecto por frame, del mas importante al menos: si en el mismo
     // paso rompes un ladrillo y tocas un muro, se oye el ladrillo.
-    if      (evento & EVENTO_POWERUP)  sonido_tono(EFECTO_POWERUP_HZ,  EFECTO_POWERUP_MS);
+    if      (evento & EVENTO_POWERUP_MALO)
+        sonido_tono(EFECTO_POWERUP_MALO_HZ, EFECTO_POWERUP_MALO_MS);
+    else if (evento & EVENTO_POWERUP)  sonido_tono(EFECTO_POWERUP_HZ,  EFECTO_POWERUP_MS);
     else if (evento & EVENTO_LADRILLO) sonido_tono(EFECTO_LADRILLO_HZ, EFECTO_LADRILLO_MS);
     else if (evento & EVENTO_PALETA)   sonido_tono(EFECTO_PALETA_HZ,   EFECTO_PALETA_MS);
     else if (evento & EVENTO_MURO)     sonido_tono(EFECTO_MURO_HZ,     EFECTO_MURO_MS);

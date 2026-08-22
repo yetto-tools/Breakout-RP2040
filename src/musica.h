@@ -42,6 +42,8 @@
 #define EFECTO_MURO_MS       20
 #define EFECTO_POWERUP_HZ    DO6
 #define EFECTO_POWERUP_MS    90
+#define EFECTO_POWERUP_MALO_HZ SI3
+#define EFECTO_POWERUP_MALO_MS 120
 #define EFECTO_PAUSA_HZ      SOL4
 #define EFECTO_PAUSA_MS      60
 #define EFECTO_CUENTA_HZ     SOL4      // los numeros 1 y 2
