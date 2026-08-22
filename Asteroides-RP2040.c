@@ -103,6 +103,8 @@ int main(void) {
     sonido_silencio();
 
     pantalla_iniciar();
+    pantalla_color(COLOR_AZUL);
+    sleep_ms(350);
     srand(time_us_32() ^ (uint32_t)entrada_eje_x() ^
           ((uint32_t)entrada_eje_y() << 12));
 

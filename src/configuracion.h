@@ -19,6 +19,7 @@
 // --- Bus SPI de la pantalla TFT ST7789 ---
 #define SPI_PUERTO      0                  // 0 = spi0, 1 = spi1
 #define SPI_HZ          (30 * 1000 * 1000) // estable con cables de protoboard
+#define PANTALLA_USAR_DMA 0                // 0 = diagnostico SPI bloqueante
 #define PIN_SCK         18
 #define PIN_MOSI        19
 #define PIN_CS          17

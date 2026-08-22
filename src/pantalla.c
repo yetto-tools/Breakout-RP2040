@@ -19,7 +19,12 @@ void pantalla_iniciar(void) {
         .baudrate = SPI_HZ,
     };
     st7789_init(&display, config);
+    display.dma_ok = PANTALLA_USAR_DMA;
     st7789_fill(&display, ANCHO, ALTO, 0x0000);   // negro antes de la primera partida
+}
+
+void pantalla_color(uint16_t color) {
+    st7789_fill(&display, ANCHO, ALTO, color);
 }
 
 void pantalla_volcar(const uint16_t *buffer) {

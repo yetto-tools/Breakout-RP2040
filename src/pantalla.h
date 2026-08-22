@@ -12,6 +12,10 @@
 // Configura el bus SPI y envia la secuencia de arranque del ST7789.
 void pantalla_iniciar(void);
 
+// Llena el panel directamente, sin framebuffer ni DMA. Util para comprobar
+// de forma aislada alimentacion, inicializacion y bus SPI.
+void pantalla_color(uint16_t color);
+
 // Envia los LIENZO_PIXELES pixeles del buffer al display en una sola transferencia.
 void pantalla_volcar(const uint16_t *buffer);
 
