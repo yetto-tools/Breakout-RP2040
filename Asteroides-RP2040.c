@@ -131,7 +131,10 @@ int main(void) {
         absolute_time_t inicio = get_absolute_time();
         JuegoAsteroides anterior = juego;
         EventoAsteroides evento = asteroides_actualizar(
-            &juego, entrada_eje_x(), -entrada_eje_y(),
+            // El joystick esta girado fisicamente en este montaje: VRy es
+            // izquierda/derecha (igual que la paleta de Breakout) y VRx es
+            // arriba/abajo.
+            &juego, -entrada_eje_y(), entrada_eje_x(),
             entrada_boton_activo());
         sonar_eventos(evento);
         render_asteroides_dibujar(&juego);

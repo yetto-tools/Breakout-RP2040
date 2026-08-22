@@ -112,8 +112,8 @@ static void dibujar_menu(void) {
     lienzo_color(COLOR_BLANCO);
     fuente_texto_grande_centrado(92, "RP2040", 3);
     lienzo_color(COLOR_GRIS);
-    fuente_texto_grande_centrado(145, "X GIRA", 2);
-    fuente_texto_grande_centrado(168, "Y IMPULSA", 2);
+    fuente_texto_grande_centrado(145, "LADOS GIRA", 2);
+    fuente_texto_grande_centrado(168, "ARRIBA AVANZA", 2);
     lienzo_color(COLOR_AMARILLO);
     fuente_texto_grande_centrado(225, "SW DISPARA", 2);
 }
