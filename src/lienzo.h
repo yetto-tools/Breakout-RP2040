@@ -41,6 +41,10 @@ void lienzo_punto(int x, int y, int encendido);
 // Rectangulo relleno con la esquina superior izquierda en (x, y), del color actual.
 void lienzo_rectangulo(int x, int y, int ancho, int alto);
 
+// Linea entera por Bresenham, util para graficos vectoriales sin sprites
+// rotados ni operaciones de punto flotante.
+void lienzo_linea(int x0, int y0, int x1, int y1);
+
 // El mismo rectangulo pero apagando pixeles: sirve para hacer hueco antes de
 // escribir un cartel encima de lo que ya estaba dibujado.
 void lienzo_borrar_rectangulo(int x, int y, int ancho, int alto);

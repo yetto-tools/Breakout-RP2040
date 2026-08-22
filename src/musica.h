@@ -44,6 +44,16 @@
 #define EFECTO_POWERUP_MS    90
 #define EFECTO_POWERUP_MALO_HZ SI3
 #define EFECTO_POWERUP_MALO_MS 120
+
+// --- Efectos de Asteroides ---
+#define EFECTO_AST_DISPARO_HZ  SI5
+#define EFECTO_AST_DISPARO_MS  18
+#define EFECTO_AST_IMPACTO_HZ  MI4
+#define EFECTO_AST_IMPACTO_MS  35
+#define EFECTO_AST_NAVE_HZ     SOL3
+#define EFECTO_AST_NAVE_MS     180
+#define EFECTO_AST_NIVEL_HZ    DO6
+#define EFECTO_AST_NIVEL_MS    160
 #define EFECTO_PAUSA_HZ      SOL4
 #define EFECTO_PAUSA_MS      60
 #define EFECTO_CUENTA_HZ     SOL4      // los numeros 1 y 2

@@ -20,4 +20,9 @@ void pantalla_volcar(const uint16_t *buffer);
 // transmitirlos directamente sin crear otro buffer.
 void pantalla_volcar_banda(const uint16_t *buffer, int y, int alto);
 
+// Actualiza un rectangulo del framebuffer. Un buffer de trabajo pequeno
+// compacta las filas y DMA las envia sin desperdiciar el resto del ancho.
+void pantalla_volcar_region(const uint16_t *buffer, int x, int y,
+                             int ancho, int alto);
+
 #endif // PANTALLA_H

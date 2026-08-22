@@ -20,4 +20,8 @@ int entrada_eje_y(void);    // VRy, el sentido depende del modulo
 // Asi un pulsado largo no cuenta como muchas pulsaciones seguidas.
 bool entrada_boton_pulsado(void);
 
+// true durante todo el tiempo que el boton permanece abajo. Se usa para
+// disparo continuo; el propio juego limita la cadencia.
+bool entrada_boton_activo(void);
+
 #endif // ENTRADA_H

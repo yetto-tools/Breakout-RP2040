@@ -34,3 +34,7 @@ bool entrada_boton_pulsado(void) {
     anterior = ahora;
     return flanco;
 }
+
+bool entrada_boton_activo(void) {
+    return !gpio_get(PIN_SW);
+}
