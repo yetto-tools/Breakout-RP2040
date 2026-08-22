@@ -78,6 +78,7 @@ void st7789_set_window(ST7789 *display, uint16_t x0, uint16_t y0, uint16_t x1, u
 void st7789_init(ST7789 *display, ST7789_Config config) {
     display->config = config;
     display->dma_tx = dma_claim_unused_channel(true);
+    display->dma_ok = 1;
 
     spi_init(SPI(display), config.baudrate ? config.baudrate : 10 * 1000 * 1000);
     spi_set_format(SPI(display), 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
@@ -169,6 +170,27 @@ void st7789_dibujar_buffer(ST7789 *display, uint16_t x, uint16_t y,
     st7789_set_window(display, x, y, x + ancho - 1, y + alto - 1);
     st7789_write_cmd(display, ST7789_RAMWR);
 
+    if (!display->dma_ok) {
+        gpio_put(display->config.pin_dc, 1);
+        gpio_put(display->config.pin_cs, 0);
+        static uint8_t bloque[1024];
+        uint32_t total = (uint32_t)ancho * alto;
+        uint32_t hecho = 0;
+        while (hecho < total) {
+            uint32_t n = total - hecho;
+            if (n > sizeof(bloque) / 2) n = sizeof(bloque) / 2;
+            for (uint32_t i = 0; i < n; i++) {
+                uint16_t color = pixeles[hecho + i];
+                bloque[i * 2] = (uint8_t)(color >> 8);
+                bloque[i * 2 + 1] = (uint8_t)color;
+            }
+            spi_write_blocking(SPI(display), bloque, n * 2);
+            hecho += n;
+        }
+        gpio_put(display->config.pin_cs, 1);
+        return;
+    }
+
     // En modo SPI de 16 bits, cada uint16_t RGB565 sale MSB primero tal como
     // lo espera el ST7789. DMA lee directamente el framebuffer: no hay copia,
     // intercambio manual de bytes ni buffer auxiliar.
@@ -190,10 +212,21 @@ void st7789_dibujar_buffer(ST7789 *display, uint16_t x, uint16_t y,
         (uint32_t)ancho * alto,
         true);
 
-    dma_channel_wait_for_finish_blocking(display->dma_tx);
+    absolute_time_t limite = make_timeout_time_ms(100);
+    while (dma_channel_is_busy(display->dma_tx) && !time_reached(limite))
+        tight_loop_contents();
+    if (dma_channel_is_busy(display->dma_tx)) {
+        dma_channel_abort(display->dma_tx);
+        display->dma_ok = 0;
+    }
     while (spi_is_busy(SPI(display))) tight_loop_contents();
     gpio_put(display->config.pin_cs, 1);
 
     // Los comandos y parametros del controlador siguen siendo de 8 bits.
     spi_set_format(SPI(display), 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
+
+    // Si DMA fallo, reintenta inmediatamente por el camino bloqueante. La
+    // siguiente llamada entrara directamente en ese camino seguro.
+    if (!display->dma_ok)
+        st7789_dibujar_buffer(display, x, y, ancho, alto, pixeles);
 }

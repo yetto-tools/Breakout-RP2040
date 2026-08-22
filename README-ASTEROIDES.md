@@ -18,7 +18,7 @@ segundos de invulnerabilidad intermitente.
 
 ## Uso del RP2040
 
-- SPI hardware a 50 MHz para el ST7789.
+- SPI hardware a 30 MHz para estabilidad con cables de protoboard.
 - DMA de 16 bits para transferir RGB565 directamente.
 - Actualizaciones rectangulares: solo se envian las zonas anteriores y nuevas
   de nave, asteroides y balas.
@@ -40,5 +40,5 @@ ninja -C build
 
 El firmware resultante es `build/Asteroides-RP2040.uf2`.
 
-Si aparecen artefactos por cables largos, cambia `SPI_HZ` de 50 MHz a 30 MHz
-en `src/configuracion.h`.
+La velocidad del bus se configura mediante `SPI_HZ` en
+`src/configuracion.h`.

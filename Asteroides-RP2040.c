@@ -94,9 +94,15 @@ static void sonar_eventos(EventoAsteroides evento) {
 
 int main(void) {
     stdio_init_all();
-    pantalla_iniciar();
     entrada_iniciar();
     sonido_iniciar();
+
+    // Confirmacion audible de que el firmware arranco, independiente del TFT.
+    sonido_tono(EFECTO_AST_NIVEL_HZ, 100);
+    sleep_ms(100);
+    sonido_silencio();
+
+    pantalla_iniciar();
     srand(time_us_32() ^ (uint32_t)entrada_eje_x() ^
           ((uint32_t)entrada_eje_y() << 12));
 
