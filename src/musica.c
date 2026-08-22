@@ -25,3 +25,9 @@ const Nota MELODIA_VIDA_PERDIDA[] = {
     {SOL4, 120}, {DO4, 200}
 };
 const int MELODIA_VIDA_PERDIDA_N = sizeof(MELODIA_VIDA_PERDIDA) / sizeof(Nota);
+
+// Dos notas subiendo: corta, para no alargar la pausa de "LINEA".
+const Nota MELODIA_TET_LINEA[] = {
+    {MI5, 80}, {SOL5, 140}
+};
+const int MELODIA_TET_LINEA_N = sizeof(MELODIA_TET_LINEA) / sizeof(Nota);

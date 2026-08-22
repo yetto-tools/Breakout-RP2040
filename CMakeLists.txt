@@ -28,7 +28,7 @@ set(PICO_BOARD pico CACHE STRING "Board type")
 # Pull in Raspberry Pi Pico SDK (must be before project)
 include(pico_sdk_import.cmake)
 
-project(Pacman-RP2040 C CXX ASM)
+project(Tetris-RP2040 C CXX ASM)
 
 # Initialise the Raspberry Pi Pico SDK
 pico_sdk_init()
@@ -36,48 +36,49 @@ pico_sdk_init()
 # Add executable. Default name is the project name, version 0.1
 
 # Cada fuente nueva hay que anadirla aqui a mano: no hay globbing.
-add_executable(Pacman-RP2040
-    Pacman-RP2040.c
+add_executable(Tetris-RP2040
+    Tetris-RP2040.c
     src/lienzo.c
     src/fuente.c
     src/sprites.c
     src/st7789.c
     src/pantalla.c
     src/entrada.c
-    src/pacman.c
-    src/render_pacman.c
+    src/tetris.c
+    src/render_tetris.c
     src/sonido.c
     src/musica.c
 )
 
-pico_set_program_name(Pacman-RP2040 "Pacman-RP2040")
-pico_set_program_version(Pacman-RP2040 "1.0")
+pico_set_program_name(Tetris-RP2040 "Tetris-RP2040")
+pico_set_program_version(Tetris-RP2040 "1.0")
 
 # Modify the below lines to enable/disable output over UART/USB
-pico_enable_stdio_uart(Pacman-RP2040 0)
-pico_enable_stdio_usb(Pacman-RP2040 1)
+pico_enable_stdio_uart(Tetris-RP2040 0)
+pico_enable_stdio_usb(Tetris-RP2040 1)
 
 # Add the standard library to the build
-target_link_libraries(Pacman-RP2040
+target_link_libraries(Tetris-RP2040
     pico_stdlib
     hardware_spi
     hardware_dma
     hardware_adc
     hardware_pwm
+    hardware_gpio
 )
 
 # Add the standard include files to the build
-# Al apuntar a src/, los #include se escriben sin prefijo: #include "juego.h"
-target_include_directories(Pacman-RP2040 PRIVATE
+# Al apuntar a src/, los #include se escriben sin prefijo: #include "tetris.h"
+target_include_directories(Tetris-RP2040 PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
         ${CMAKE_CURRENT_LIST_DIR}/src
 )
 
-target_compile_options(Pacman-RP2040 PRIVATE
+target_compile_options(Tetris-RP2040 PRIVATE
     -Wall
     -Wextra
     -Wshadow
 )
 
-pico_add_extra_outputs(Pacman-RP2040)
+pico_add_extra_outputs(Tetris-RP2040)
 

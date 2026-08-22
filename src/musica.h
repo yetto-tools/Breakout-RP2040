@@ -66,6 +66,12 @@
 #define EFECTO_PAC_VIDA_MS      220
 #define EFECTO_PAC_GANAR_HZ     DO6
 #define EFECTO_PAC_GANAR_MS     260
+
+// --- Efectos de Tetris ---
+#define EFECTO_TET_GIRO_HZ      MI5      // la pieza roto
+#define EFECTO_TET_GIRO_MS      20
+#define EFECTO_TET_ASIENTO_HZ   DO4      // la pieza toco fondo y se fijo
+#define EFECTO_TET_ASIENTO_MS   15
 #define EFECTO_PAUSA_HZ      SOL4
 #define EFECTO_PAUSA_MS      60
 #define EFECTO_CUENTA_HZ     SOL4      // los numeros 1 y 2
@@ -85,5 +91,9 @@ extern const int  MELODIA_DERROTA_N;
 
 extern const Nota MELODIA_VIDA_PERDIDA[];
 extern const int  MELODIA_VIDA_PERDIDA_N;
+
+// Se toca durante la pausa breve al completar una o mas lineas en Tetris.
+extern const Nota MELODIA_TET_LINEA[];
+extern const int  MELODIA_TET_LINEA_N;
 
 #endif // MUSICA_H
