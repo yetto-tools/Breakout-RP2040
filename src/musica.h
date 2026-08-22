@@ -54,6 +54,18 @@
 #define EFECTO_AST_NAVE_MS     180
 #define EFECTO_AST_NIVEL_HZ    DO6
 #define EFECTO_AST_NIVEL_MS    160
+
+// --- Efectos de Pac-Man ---
+#define EFECTO_PAC_PUNTO_HZ     MI5
+#define EFECTO_PAC_PUNTO_MS     12
+#define EFECTO_PAC_PODER_HZ     DO6
+#define EFECTO_PAC_PODER_MS     90
+#define EFECTO_PAC_FANTASMA_HZ  LA5
+#define EFECTO_PAC_FANTASMA_MS  110
+#define EFECTO_PAC_VIDA_HZ      SOL3
+#define EFECTO_PAC_VIDA_MS      220
+#define EFECTO_PAC_GANAR_HZ     DO6
+#define EFECTO_PAC_GANAR_MS     260
 #define EFECTO_PAUSA_HZ      SOL4
 #define EFECTO_PAUSA_MS      60
 #define EFECTO_CUENTA_HZ     SOL4      // los numeros 1 y 2
