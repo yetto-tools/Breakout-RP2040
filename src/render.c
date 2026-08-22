@@ -67,17 +67,24 @@ static void dibujar_campo(const Juego *j) {
 
     lienzo_sprite(j->pelota_x / 8, j->pelota_y / 8,
                   SPRITE_PELOTA_LADO, SPRITE_PELOTA_LADO, SPRITE_PELOTA);
+    if (j->pelota2_activa)
+        lienzo_sprite(j->pelota2_x / 8, j->pelota2_y / 8,
+                      SPRITE_PELOTA_LADO, SPRITE_PELOTA_LADO, SPRITE_PELOTA);
 
     if (j->powerup_tipo != POWERUP_NINGUNO) {
-        uint16_t color = j->powerup_tipo == POWERUP_PALETA ? COLOR_CIAN :
-                         j->powerup_tipo == POWERUP_LENTO  ? COLOR_AZUL :
-                                                            COLOR_VERDE;
+        uint16_t color = j->powerup_tipo == POWERUP_PALETA    ? COLOR_CIAN :
+                         j->powerup_tipo == POWERUP_LENTO     ? COLOR_AZUL :
+                         j->powerup_tipo == POWERUP_MULTIBOLA ? COLOR_MAGENTA :
+                                                               COLOR_VERDE;
         lienzo_color(color);
         lienzo_rectangulo(j->powerup_x, j->powerup_y,
                           POWERUP_TAM, POWERUP_TAM);
         lienzo_color(COLOR_BLANCO);
         if (j->powerup_tipo == POWERUP_PALETA) {
             lienzo_rectangulo(j->powerup_x + 2, j->powerup_y + 5, 8, 2);
+        } else if (j->powerup_tipo == POWERUP_MULTIBOLA) {
+            lienzo_rectangulo(j->powerup_x + 2, j->powerup_y + 4, 3, 3);
+            lienzo_rectangulo(j->powerup_x + 7, j->powerup_y + 4, 3, 3);
         } else if (j->powerup_tipo == POWERUP_LENTO) {
             lienzo_rectangulo(j->powerup_x + 5, j->powerup_y + 2, 2, 8);
             lienzo_rectangulo(j->powerup_x + 2, j->powerup_y + 5, 8, 2);

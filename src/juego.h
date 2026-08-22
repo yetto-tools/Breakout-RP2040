@@ -66,7 +66,8 @@ typedef enum {
     POWERUP_NINGUNO,
     POWERUP_PALETA,
     POWERUP_LENTO,
-    POWERUP_VIDA
+    POWERUP_VIDA,
+    POWERUP_MULTIBOLA
 } TipoPowerup;
 
 // Lo que ha ocurrido en el ultimo paso. Son BANDERAS que se combinan con OR,
@@ -94,6 +95,9 @@ typedef struct {
     int         paleta_ancho;
     int         pelota_x, pelota_y;      // en subpixeles (pixel * 8)
     int         velocidad_x, velocidad_y;
+    int         pelota2_x, pelota2_y;
+    int         velocidad2_x, velocidad2_y;
+    int         pelota2_activa;
     int         puntos;
     int         vidas;
     int         restantes;               // ladrillos vivos

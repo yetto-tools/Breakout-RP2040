@@ -96,7 +96,7 @@ static void agregar_banda(BandaSucia *bandas, int *cantidad, int y0, int y1) {
 
 static void volcar_cambios(const Juego *antes, const Juego *ahora,
                            EventoJuego evento) {
-    BandaSucia bandas[5];
+    BandaSucia bandas[7];
     int cantidad = 0;
 
     int pelota_antes = antes->pelota_y / 8;
@@ -104,6 +104,13 @@ static void volcar_cambios(const Juego *antes, const Juego *ahora,
     int pelota_y0 = pelota_antes < pelota_ahora ? pelota_antes : pelota_ahora;
     int pelota_y1 = pelota_antes > pelota_ahora ? pelota_antes : pelota_ahora;
     agregar_banda(bandas, &cantidad, pelota_y0, pelota_y1 + PELOTA_TAM);
+
+    if (antes->pelota2_activa)
+        agregar_banda(bandas, &cantidad, antes->pelota2_y / 8,
+                      antes->pelota2_y / 8 + PELOTA_TAM);
+    if (ahora->pelota2_activa)
+        agregar_banda(bandas, &cantidad, ahora->pelota2_y / 8,
+                      ahora->pelota2_y / 8 + PELOTA_TAM);
 
     if (antes->paleta_x != ahora->paleta_x ||
         antes->paleta_ancho != ahora->paleta_ancho)
