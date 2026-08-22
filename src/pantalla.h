@@ -15,4 +15,9 @@ void pantalla_iniciar(void);
 // Envia los LIENZO_PIXELES pixeles del buffer al display en una sola transferencia.
 void pantalla_volcar(const uint16_t *buffer);
 
+// Actualiza solo una franja horizontal del framebuffer. Las franjas ocupan
+// todo el ancho, por lo que sus pixeles son contiguos en RAM y DMA puede
+// transmitirlos directamente sin crear otro buffer.
+void pantalla_volcar_banda(const uint16_t *buffer, int y, int alto);
+
 #endif // PANTALLA_H

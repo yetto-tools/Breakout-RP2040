@@ -49,10 +49,77 @@
 #include "musica.h"
 
 #define MS_MENU             30    // menu y pausa no necesitan ir rapido
-#define MS_FRAME             0    // el volcado SPI del frame ya cuesta ~36 ms a 30 MHz
 #define MS_PAUSA_VIDA      700    // tiempo para leer "VIDA MENOS"
 #define MS_MELODIA_VIDA    320    // lo que dura MELODIA_VIDA_PERDIDA
 #define MS_CUENTA          600    // cuanto se ve cada numero de la cuenta
+#define FPS_OBJETIVO        60
+#define US_FRAME            (1000000 / FPS_OBJETIVO)
+
+// Una actualizacion parcial se expresa como franjas horizontales. Al ocupar
+// todo el ancho, cada franja es contigua en el framebuffer y sale por DMA sin
+// copiarla. Cuatro alcanzan para pelota, paleta, ladrillos y marcador.
+typedef struct {
+    int y0;                 // inclusivo
+    int y1;                 // exclusivo
+} BandaSucia;
+
+static void agregar_banda(BandaSucia *bandas, int *cantidad, int y0, int y1) {
+    if (y0 < 0) y0 = 0;
+    if (y1 > ALTO) y1 = ALTO;
+    if (y0 >= y1) return;
+
+    // Une bandas solapadas o contiguas para no repetir ventanas SPI.
+    for (int i = 0; i < *cantidad; i++) {
+        if (y1 < bandas[i].y0 || y0 > bandas[i].y1) continue;
+        if (y0 < bandas[i].y0) bandas[i].y0 = y0;
+        if (y1 > bandas[i].y1) bandas[i].y1 = y1;
+
+        // La ampliacion puede alcanzar otra banda que antes estaba separada.
+        for (int j = i + 1; j < *cantidad; ) {
+            if (bandas[i].y1 < bandas[j].y0 ||
+                bandas[i].y0 > bandas[j].y1) {
+                j++;
+                continue;
+            }
+            if (bandas[j].y0 < bandas[i].y0) bandas[i].y0 = bandas[j].y0;
+            if (bandas[j].y1 > bandas[i].y1) bandas[i].y1 = bandas[j].y1;
+            bandas[j] = bandas[--(*cantidad)];
+        }
+        return;
+    }
+
+    bandas[*cantidad].y0 = y0;
+    bandas[*cantidad].y1 = y1;
+    (*cantidad)++;
+}
+
+static void volcar_cambios(const Juego *antes, const Juego *ahora,
+                           EventoJuego evento) {
+    BandaSucia bandas[4];
+    int cantidad = 0;
+
+    int pelota_antes = antes->pelota_y / 8;
+    int pelota_ahora = ahora->pelota_y / 8;
+    int pelota_y0 = pelota_antes < pelota_ahora ? pelota_antes : pelota_ahora;
+    int pelota_y1 = pelota_antes > pelota_ahora ? pelota_antes : pelota_ahora;
+    agregar_banda(bandas, &cantidad, pelota_y0, pelota_y1 + PELOTA_TAM);
+
+    if (antes->paleta_x != ahora->paleta_x)
+        agregar_banda(bandas, &cantidad, PALETA_Y, PALETA_Y + PALETA_ALTO);
+
+    if (evento & EVENTO_LADRILLO) {
+        int ladrillos_alto = LADRILLO_FILAS * LADRILLO_ALTO +
+                             (LADRILLO_FILAS - 1) * LADRILLO_SEPARACION;
+        agregar_banda(bandas, &cantidad, LADRILLO_Y,
+                      LADRILLO_Y + ladrillos_alto);
+        agregar_banda(bandas, &cantidad, MARGEN_SEGURO_Y, MURO_SUPERIOR);
+    }
+
+    const uint16_t *buffer = lienzo_buffer();
+    for (int i = 0; i < cantidad; i++)
+        pantalla_volcar_banda(buffer, bandas[i].y0,
+                              bandas[i].y1 - bandas[i].y0);
+}
 
 // Traduce lo que ha pasado en el juego a lo que se oye. Vive aqui, en la
 // raiz de composicion, porque es el unico sitio que conoce a la vez las
@@ -140,6 +207,8 @@ int main(void) {
         // Que eje mueve la paleta depende de como este montado el joystick.
         // El menos invierte el sentido: en este montaje, VRy crece hacia el
         // lado contrario al que esperamos, y sin el la paleta va al reves.
+        absolute_time_t inicio_frame = get_absolute_time();
+        Juego juego_anterior = juego;
         EventoJuego evento = juego_actualizar(&juego, -entrada_eje_y());
 
         if (evento & EVENTO_VIDA_PERDIDA) {
@@ -155,7 +224,13 @@ int main(void) {
         sonar_eventos(evento);
 
         render_dibujar(&juego);
-        pantalla_volcar(lienzo_buffer());
-        sleep_ms(MS_FRAME);
+        if (juego.estado != JUEGO_JUGANDO)
+            pantalla_volcar(lienzo_buffer());
+        else
+            volcar_cambios(&juego_anterior, &juego, evento);
+
+        // Mantiene constantes tanto los FPS como la velocidad de la pelota.
+        int64_t usados = absolute_time_diff_us(inicio_frame, get_absolute_time());
+        if (usados < US_FRAME) sleep_us((uint64_t)(US_FRAME - usados));
     }
 }
