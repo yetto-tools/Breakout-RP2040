@@ -5,7 +5,6 @@
 #include "configuracion.h"
 
 #define MARCADOR_ALTO   28   // franja superior reservada al marcador
-#define VIDA_TAM        10   // lado del cuadrito que representa una vida
 #define VIDA_PASO       16   // separacion entre cuadritos
 #define CARTEL_Y        150  // altura de los avisos sobre la partida
 #define CUENTA_ESCALA   10   // el numero de la cuenta atras, x10 (50 x 70 px)
@@ -35,11 +34,11 @@ static void dibujar_marcador(const Juego *j) {
     lienzo_color(COLOR_BLANCO);
     fuente_texto_grande(CAMPO_X_MIN, MARGEN_SEGURO_Y, texto, 2);
 
-    lienzo_color(COLOR_AMARILLO);
     for (int i = 0; i < j->vidas; i++)
-        lienzo_rectangulo(CAMPO_X_MAX - VIDA_TAM - i * VIDA_PASO,
-                          MARGEN_SEGURO_Y,
-                          VIDA_TAM, VIDA_TAM);
+        lienzo_sprite(CAMPO_X_MAX - SPRITE_CORAZON_ANCHO - i * VIDA_PASO,
+                      MARGEN_SEGURO_Y,
+                      SPRITE_CORAZON_ANCHO, SPRITE_CORAZON_ALTO,
+                      SPRITE_CORAZON);
 
     lienzo_color(COLOR_GRIS);
     for (int x = CAMPO_X_MIN; x < CAMPO_X_MAX; x++)

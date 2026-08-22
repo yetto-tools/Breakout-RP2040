@@ -10,8 +10,13 @@
 #include <stdint.h>
 
 #define SPRITE_PELOTA_LADO 8
+#define SPRITE_CORAZON_ANCHO 10
+#define SPRITE_CORAZON_ALTO  10
 
 // Pelota redondeada de 8x8. 0x0000 = transparente (ver lienzo_sprite).
 extern const uint16_t SPRITE_PELOTA[SPRITE_PELOTA_LADO * SPRITE_PELOTA_LADO];
+
+// Corazon de vida de 10x10. El fondo negro es transparente.
+extern const uint16_t SPRITE_CORAZON[SPRITE_CORAZON_ANCHO * SPRITE_CORAZON_ALTO];
 
 #endif // SPRITES_H
