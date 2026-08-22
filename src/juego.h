@@ -19,22 +19,22 @@
 // Constantes recalculadas para el panel TFT 240x280 (antes eran para el
 // OLED 128x64): 10 columnas x 24 px llenan el ancho exacto, y con 6 filas
 // se aprovecha el alto de sobra sin invadir la zona de la paleta.
-#define LADRILLO_COLUMNAS   10
+#define LADRILLO_COLUMNAS   9
 #define LADRILLO_FILAS      6
 #define LADRILLO_ANCHO      24      // se dibujan 22 px + 2 de separacion
 #define LADRILLO_ALTO       14
-#define LADRILLO_Y          32      // fila superior de ladrillos
+#define LADRILLO_Y          40      // fuera de las esquinas curvas superiores
 #define LADRILLO_SEPARACION 4       // hueco vertical entre filas
 #define LADRILLOS_TOTAL     (LADRILLO_COLUMNAS * LADRILLO_FILAS)
 
 // --- Paleta y pelota ---
 #define PALETA_ANCHO        56
 #define PALETA_ALTO         10
-#define PALETA_Y            258
+#define PALETA_Y            250
 #define PELOTA_TAM          8       // coincide con SPRITE_PELOTA_LADO
 
 // --- Campo ---
-#define MURO_SUPERIOR       22      // justo debajo de la barra del marcador
+#define MURO_SUPERIOR       30      // justo debajo de la barra del marcador
 #define VELOCIDAD           32      // 32 subpixeles = 4 pixeles por frame
 #define VIDAS_INICIALES     3
 #define PUNTOS_POR_LADRILLO 10

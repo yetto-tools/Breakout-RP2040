@@ -2,6 +2,7 @@
 #include "pico/stdlib.h"
 #include "hardware/spi.h"
 #include "hardware/gpio.h"
+#include "hardware/dma.h"
 
 // Offset del panel 240x280 (imagen centrada en la GRAM de 240x320).
 #define X_OFFSET 0
@@ -76,6 +77,7 @@ void st7789_set_window(ST7789 *display, uint16_t x0, uint16_t y0, uint16_t x1, u
 
 void st7789_init(ST7789 *display, ST7789_Config config) {
     display->config = config;
+    display->dma_tx = dma_claim_unused_channel(true);
 
     spi_init(SPI(display), config.baudrate ? config.baudrate : 10 * 1000 * 1000);
     spi_set_format(SPI(display), 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
@@ -167,26 +169,31 @@ void st7789_dibujar_buffer(ST7789 *display, uint16_t x, uint16_t y,
     st7789_set_window(display, x, y, x + ancho - 1, y + alto - 1);
     st7789_write_cmd(display, ST7789_RAMWR);
 
+    // En modo SPI de 16 bits, cada uint16_t RGB565 sale MSB primero tal como
+    // lo espera el ST7789. DMA lee directamente el framebuffer: no hay copia,
+    // intercambio manual de bytes ni buffer auxiliar.
+    spi_set_format(SPI(display), 16, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
+
+    dma_channel_config dma_cfg = dma_channel_get_default_config(display->dma_tx);
+    channel_config_set_transfer_data_size(&dma_cfg, DMA_SIZE_16);
+    channel_config_set_read_increment(&dma_cfg, true);
+    channel_config_set_write_increment(&dma_cfg, false);
+    channel_config_set_dreq(&dma_cfg, spi_get_dreq(SPI(display), true));
+
     gpio_put(display->config.pin_dc, 1);
     gpio_put(display->config.pin_cs, 0);
+    dma_channel_configure(
+        display->dma_tx,
+        &dma_cfg,
+        &spi_get_hw(SPI(display))->dr,
+        pixeles,
+        (uint32_t)ancho * alto,
+        true);
 
-    // El chip espera cada pixel en big-endian (byte alto primero) y el host
-    // es little-endian: hay que canjear los bytes. Se hace en bloques para
-    // no pagar el coste de una llamada SPI por pixel.
-    static uint8_t bloque[1024];
-    const uint32_t total = (uint32_t)ancho * alto;
-    uint32_t hecho = 0;
-    while (hecho < total) {
-        uint32_t n = total - hecho;
-        if (n > sizeof(bloque) / 2) n = sizeof(bloque) / 2;
-        for (uint32_t k = 0; k < n; k++) {
-            uint16_t c = pixeles[hecho + k];
-            bloque[k * 2]     = (uint8_t)(c >> 8);
-            bloque[k * 2 + 1] = (uint8_t)(c & 0xFF);
-        }
-        spi_write_blocking(SPI(display), bloque, n * 2);
-        hecho += n;
-    }
-
+    dma_channel_wait_for_finish_blocking(display->dma_tx);
+    while (spi_is_busy(SPI(display))) tight_loop_contents();
     gpio_put(display->config.pin_cs, 1);
+
+    // Los comandos y parametros del controlador siguen siendo de 8 bits.
+    spi_set_format(SPI(display), 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
 }

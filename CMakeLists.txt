@@ -61,6 +61,7 @@ pico_enable_stdio_usb(Breakout-RP2040 1)
 target_link_libraries(Breakout-RP2040
     pico_stdlib
     hardware_spi
+    hardware_dma
     hardware_adc
     hardware_pwm
 )

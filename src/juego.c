@@ -20,7 +20,7 @@ void juego_sacar_pelota(Juego *j) {
 }
 
 void juego_iniciar(Juego *j) {
-    j->paleta_x = (ANCHO - PALETA_ANCHO) / 2;
+    j->paleta_x = CAMPO_X_MIN + (CAMPO_ANCHO - PALETA_ANCHO) / 2;
     j->puntos = 0;
     j->vidas = VIDAS_INICIALES;
     poner_ladrillos(j);
@@ -32,7 +32,7 @@ void juego_iniciar(Juego *j) {
 void juego_nueva_partida(Juego *j) {
     j->puntos = 0;
     j->vidas = VIDAS_INICIALES;
-    j->paleta_x = (ANCHO - PALETA_ANCHO) / 2;
+    j->paleta_x = CAMPO_X_MIN + (CAMPO_ANCHO - PALETA_ANCHO) / 2;
     poner_ladrillos(j);
     juego_sacar_pelota(j);
     j->cuenta = CUENTA_PRIMERO;
@@ -62,7 +62,7 @@ static int romper_ladrillo(Juego *j, int x, int y) {
 
         for (int col = 0; col < LADRILLO_COLUMNAS; col++) {
             if (!j->ladrillos[fila][col]) continue;
-            int borde_x = col * LADRILLO_ANCHO;
+            int borde_x = CAMPO_X_MIN + col * LADRILLO_ANCHO;
             if (x + PELOTA_TAM <= borde_x ||
                 x >= borde_x + LADRILLO_ANCHO - 1) continue;
 
@@ -81,8 +81,9 @@ static void mover_paleta(Juego *j, int eje_x) {
     if (eje_x > ZONA_MUERTA || eje_x < -ZONA_MUERTA)
         j->paleta_x += eje_x * PASO_PALETA / 2048;
 
-    if (j->paleta_x < 0) j->paleta_x = 0;
-    if (j->paleta_x > ANCHO - PALETA_ANCHO) j->paleta_x = ANCHO - PALETA_ANCHO;
+    if (j->paleta_x < CAMPO_X_MIN) j->paleta_x = CAMPO_X_MIN;
+    if (j->paleta_x > CAMPO_X_MAX - PALETA_ANCHO)
+        j->paleta_x = CAMPO_X_MAX - PALETA_ANCHO;
 }
 
 // Rebote en la paleta: el punto de impacto decide el angulo de salida.
@@ -120,13 +121,13 @@ EventoJuego juego_actualizar(Juego *j, int eje_x) {
     // el choque, no los dos.
     int anterior = j->pelota_x;
     j->pelota_x += j->velocidad_x;
-    if (j->pelota_x < 0) {
-        j->pelota_x = 0;
+    if (j->pelota_x < CAMPO_X_MIN * 8) {
+        j->pelota_x = CAMPO_X_MIN * 8;
         j->velocidad_x = -j->velocidad_x;                 // muro izquierdo
         eventos |= EVENTO_MURO;
     }
-    if (j->pelota_x > (ANCHO - PELOTA_TAM) * 8) {
-        j->pelota_x = (ANCHO - PELOTA_TAM) * 8;
+    if (j->pelota_x > (CAMPO_X_MAX - PELOTA_TAM) * 8) {
+        j->pelota_x = (CAMPO_X_MAX - PELOTA_TAM) * 8;
         j->velocidad_x = -j->velocidad_x;                 // muro derecho
         eventos |= EVENTO_MURO;
     }

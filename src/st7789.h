@@ -21,6 +21,7 @@ typedef struct {
 
 typedef struct {
     ST7789_Config config;
+    int dma_tx;
 } ST7789;
 
 void st7789_init(ST7789 *display, ST7789_Config config);

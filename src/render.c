@@ -4,7 +4,7 @@
 #include "sprites.h"
 #include "configuracion.h"
 
-#define MARCADOR_ALTO   20   // franja superior reservada al marcador
+#define MARCADOR_ALTO   28   // franja superior reservada al marcador
 #define VIDA_TAM        10   // lado del cuadrito que representa una vida
 #define VIDA_PASO       16   // separacion entre cuadritos
 #define CARTEL_Y        150  // altura de los avisos sobre la partida
@@ -33,15 +33,17 @@ static void dibujar_marcador(const Juego *j) {
     formatear_puntos(texto, j->puntos);
     texto[3] = '\0';
     lienzo_color(COLOR_BLANCO);
-    fuente_texto_grande(4, 4, texto, 2);
+    fuente_texto_grande(CAMPO_X_MIN, MARGEN_SEGURO_Y, texto, 2);
 
     lienzo_color(COLOR_AMARILLO);
     for (int i = 0; i < j->vidas; i++)
-        lienzo_rectangulo(ANCHO - VIDA_TAM - i * VIDA_PASO, 5,
+        lienzo_rectangulo(CAMPO_X_MAX - VIDA_TAM - i * VIDA_PASO,
+                          MARGEN_SEGURO_Y,
                           VIDA_TAM, VIDA_TAM);
 
     lienzo_color(COLOR_GRIS);
-    for (int x = 0; x < ANCHO; x++) lienzo_punto(x, MARCADOR_ALTO, 1);
+    for (int x = CAMPO_X_MIN; x < CAMPO_X_MAX; x++)
+        lienzo_punto(x, MARCADOR_ALTO, 1);
 }
 
 // Campo de juego: ladrillos vivos, paleta y pelota.
@@ -51,7 +53,7 @@ static void dibujar_campo(const Juego *j) {
         for (int col = 0; col < LADRILLO_COLUMNAS; col++)
             if (j->ladrillos[fila][col])
                 lienzo_rectangulo(
-                    col * LADRILLO_ANCHO,
+                    CAMPO_X_MIN + col * LADRILLO_ANCHO,
                     LADRILLO_Y + fila * (LADRILLO_ALTO + LADRILLO_SEPARACION),
                     LADRILLO_ANCHO - 2,     // deja el hueco horizontal
                     LADRILLO_ALTO);
@@ -73,9 +75,9 @@ static void dibujar_campo(const Juego *j) {
 static void dibujar_cartel(int y, const char *texto) {
     int escala = 2;
     int alto = FUENTE_ALTO * escala + 12;
-    lienzo_borrar_rectangulo(0, y - 6, ANCHO, alto);
+    lienzo_borrar_rectangulo(CAMPO_X_MIN, y - 6, CAMPO_ANCHO, alto);
     lienzo_color(COLOR_BLANCO);
-    for (int x = 0; x < ANCHO; x++) {
+    for (int x = CAMPO_X_MIN; x < CAMPO_X_MAX; x++) {
         lienzo_punto(x, y - 6, 1);
         lienzo_punto(x, y - 6 + alto - 1, 1);
     }

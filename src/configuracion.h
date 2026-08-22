@@ -18,7 +18,7 @@
 
 // --- Bus SPI de la pantalla TFT ST7789 ---
 #define SPI_PUERTO      0                  // 0 = spi0, 1 = spi1
-#define SPI_HZ          (30 * 1000 * 1000) // si se ven artefactos, baja a 10 MHz
+#define SPI_HZ          (50 * 1000 * 1000) // si se ven artefactos, baja a 30 MHz
 #define PIN_SCK         18
 #define PIN_MOSI        19
 #define PIN_CS          17
@@ -38,5 +38,14 @@
 // --- Geometria del panel TFT (ST7789U3, 240x280 RGB565) ---
 #define ANCHO           240
 #define ALTO            280
+
+// El cristal frontal de la pantalla tiene mascara negra y esquinas curvas.
+// El framebuffer sigue siendo de 240x280, pero esta zona interior evita que
+// los elementos importantes queden ocultos debajo de esa mascara.
+#define MARGEN_SEGURO_X 12
+#define MARGEN_SEGURO_Y 12
+#define CAMPO_X_MIN     MARGEN_SEGURO_X
+#define CAMPO_X_MAX     (ANCHO - MARGEN_SEGURO_X)
+#define CAMPO_ANCHO     (CAMPO_X_MAX - CAMPO_X_MIN)
 
 #endif // CONFIGURACION_H
