@@ -18,8 +18,7 @@
 #include "juego.h"
 
 // Limpia el lienzo y dibuja lo que toque segun el estado: la pantalla de
-// titulo, la partida en curso (con el cartel de PAUSA si esta congelada) o
-// el mensaje de final de partida.
+// titulo, la partida en curso o el mensaje de final de partida.
 //
 // El record llega por parametro y no dentro de Juego a proposito: es un dato
 // que vive en la flash (ver almacen.h), no una regla de la partida. Asi

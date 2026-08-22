@@ -32,24 +32,52 @@ static void dibujar_marcador(const Juego *j) {
     for (int x = 0; x < ANCHO; x++) lienzo_punto(x, MARCADOR_ALTO, 1);
 }
 
-// Campo de juego: ladrillos vivos, paleta y pelota.
-static void dibujar_campo(const Juego *j) {
-    for (int fila = 0; fila < LADRILLO_FILAS; fila++)
-        for (int col = 0; col < LADRILLO_COLUMNAS; col++)
-            if (j->ladrillos[fila][col])
-                lienzo_rectangulo(
-                    col * LADRILLO_ANCHO,
-                    LADRILLO_Y + fila * (LADRILLO_ALTO + LADRILLO_SEPARACION),
-                    LADRILLO_ANCHO - 1,      // el -1 deja el hueco vertical
-                    LADRILLO_ALTO);
+// La formacion de invasores: un bloque por celda viva, igual que los
+// ladrillos del Breakout del que viene este proyecto. El invasor que anda
+// en picada NO se dibuja aqui: se pinta aparte, en su posicion libre.
+static void dibujar_formacion(const Juego *j) {
+    for (int fila = 0; fila < INVASOR_FILAS; fila++) {
+        int y = j->formacion_y + fila * (INVASOR_ALTO + INVASOR_SEP_Y);
+        for (int col = 0; col < INVASOR_COLUMNAS; col++) {
+            if (!j->invasores[fila][col]) continue;
+            if (j->atacante_activo && j->atacante_fila == fila &&
+                j->atacante_col == col) continue;
 
-    lienzo_rectangulo(j->paleta_x, PALETA_Y, PALETA_ANCHO, PALETA_ALTO);
-    lienzo_rectangulo(j->pelota_x / 8, j->pelota_y / 8,
-                      PELOTA_TAM, PELOTA_TAM);   // de subpixeles a pixeles
+            lienzo_rectangulo(j->formacion_x + col * INVASOR_ANCHO, y,
+                              INVASOR_ANCHO - 1, INVASOR_ALTO);
+        }
+    }
+
+    if (j->atacante_activo)
+        lienzo_rectangulo(j->atacante_x, j->atacante_y,
+                          INVASOR_ANCHO - 1, INVASOR_ALTO);
+}
+
+// La nave del jugador: el cuerpo y un pequeno canon centrado encima, para
+// distinguirla de un invasor mas a simple vista.
+static void dibujar_jugador(const Juego *j) {
+    lienzo_rectangulo(j->jugador_x, JUGADOR_Y, JUGADOR_ANCHO, JUGADOR_ALTO);
+    lienzo_rectangulo(j->jugador_x + JUGADOR_ANCHO / 2 - 1, JUGADOR_Y - 2, 2, 2);
+}
+
+static void dibujar_balas(const Juego *j) {
+    if (j->bala_jugador.activa)
+        lienzo_rectangulo(j->bala_jugador.x, j->bala_jugador.y, BALA_ANCHO, BALA_ALTO);
+
+    for (int i = 0; i < BALAS_ENEMIGO_MAX; i++) {
+        const Bala *b = &j->balas_enemigo[i];
+        if (b->activa) lienzo_rectangulo(b->x, b->y, BALA_ANCHO, BALA_ALTO);
+    }
+}
+
+static void dibujar_campo(const Juego *j) {
+    dibujar_formacion(j);
+    dibujar_jugador(j);
+    dibujar_balas(j);
 }
 
 // Cartel sobre la partida: hace hueco borrando una franja y la enmarca con
-// dos lineas, para que el texto se lea aunque haya ladrillos detras.
+// dos lineas, para que el texto se lea aunque haya invasores detras.
 static void dibujar_cartel(int y, const char *texto) {
     int alto = FUENTE_ALTO + 6;
     lienzo_borrar_rectangulo(0, y - 3, ANCHO, alto);
@@ -61,15 +89,13 @@ static void dibujar_cartel(int y, const char *texto) {
 }
 
 // El numero de la cuenta atras, grande y en el centro, con el campo de juego
-// visible detras para que se vea donde va a salir la pelota.
+// visible detras para que se vea la formacion antes de que empiece a moverse.
 static void dibujar_cuenta(int numero) {
     int ancho = FUENTE_ANCHO * CUENTA_ESCALA;
     int alto  = FUENTE_ALTO  * CUENTA_ESCALA;
     int x = (ANCHO - ancho) / 2;
     int y = (ALTO  - alto)  / 2;
 
-    // Hueco en negro y marco, para que el numero no se confunda con los
-    // ladrillos que hay debajo.
     int mx = x - CUENTA_MARGEN, my = y - CUENTA_MARGEN;
     int mw = ancho + CUENTA_MARGEN * 2, mh = alto + CUENTA_MARGEN * 2;
     lienzo_borrar_rectangulo(mx, my, mw, mh);
@@ -82,8 +108,8 @@ static void dibujar_cuenta(int numero) {
 }
 
 static void dibujar_titulo(void) {
-    fuente_texto_centrado(8, "BREAKOUT");
-    fuente_texto_centrado(18, "RP2040");
+    fuente_texto_centrado(8, "SPACE");
+    fuente_texto_centrado(18, "INVADERS");
     fuente_texto_centrado(28, "ERICK RASHON");
 }
 
@@ -115,13 +141,6 @@ void render_dibujar(const Juego *j, int record) {
             dibujar_marcador(j);
             dibujar_campo(j);
             dibujar_cuenta(j->cuenta);
-            break;
-
-        case JUEGO_PAUSADO:
-            // La partida se sigue viendo debajo: solo se le pone el cartel.
-            dibujar_marcador(j);
-            dibujar_campo(j);
-            dibujar_cartel(CARTEL_Y, "PAUSA");
             break;
 
         case JUEGO_MENU:

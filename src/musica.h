@@ -34,14 +34,14 @@
 // --- Efectos cortos (frecuencia y duracion en ms) ---
 // Duran poco a proposito: suenan mientras el juego sigue corriendo, asi que
 // no deben taparse unos a otros ni notarse en la fluidez.
-#define EFECTO_LADRILLO_HZ   LA5
-#define EFECTO_LADRILLO_MS   30
-#define EFECTO_PALETA_HZ     MI5
-#define EFECTO_PALETA_MS     25
-#define EFECTO_MURO_HZ       DO4
+#define EFECTO_DISPARO_HZ    MI5       // el jugador dispara
+#define EFECTO_DISPARO_MS    15
+#define EFECTO_INVASOR_HZ    LA5       // invasor de la formacion destruido
+#define EFECTO_INVASOR_MS    30
+#define EFECTO_ATACANTE_HZ   DO6       // el bonus del atacante, mas agudo
+#define EFECTO_ATACANTE_MS   40
+#define EFECTO_MURO_HZ       DO4       // la formacion rebota en un borde
 #define EFECTO_MURO_MS       20
-#define EFECTO_PAUSA_HZ      SOL4
-#define EFECTO_PAUSA_MS      60
 #define EFECTO_CUENTA_HZ     SOL4      // los numeros 1 y 2
 #define EFECTO_CUENTA_MS     120
 #define EFECTO_ARRANQUE_HZ   DO6       // el ultimo: mas agudo, es la salida
