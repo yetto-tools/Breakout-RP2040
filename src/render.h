@@ -3,7 +3,9 @@
 //
 //  Es la frontera entre "que esta pasando" (juego.h) y "como se ve". Por eso
 //  juego.c no dibuja nada y render.c no decide nada: si quisieras cambiar por
-//  completo el aspecto del juego, este es el unico archivo que tocarias.
+//  completo el aspecto del juego, este es el unico archivo que tocarias. El
+//  arte en si (los bitmaps) vive en sprites.h, no aqui: aqui solo se decide
+//  DONDE va cada sprite.
 //
 //  Nadie aqui habla con la pantalla: solo se pinta en RAM. El volcado por I2C
 //  lo hace src/pintor.c, llamando a pantalla_volcar_async().
@@ -18,8 +20,7 @@
 #include "juego.h"
 
 // Limpia el lienzo y dibuja lo que toque segun el estado: la pantalla de
-// titulo, la partida en curso (con el cartel de PAUSA si esta congelada) o
-// el mensaje de final de partida.
+// titulo, la partida en curso o el mensaje de final de partida.
 //
 // El record llega por parametro y no dentro de Juego a proposito: es un dato
 // que vive en la flash (ver almacen.h), no una regla de la partida. Asi

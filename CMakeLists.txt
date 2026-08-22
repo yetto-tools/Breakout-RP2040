@@ -44,6 +44,7 @@ add_executable(Breakout-RP2040
     src/entrada.c
     src/juego.c
     src/render.c
+    src/sprites.c
     src/sonido.c
     src/musica.c
     src/almacen.c

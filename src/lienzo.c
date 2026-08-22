@@ -28,6 +28,18 @@ void lienzo_borrar_rectangulo(int x, int y, int ancho, int alto) {
             lienzo_punto(x + i, y + j, 0);
 }
 
+void lienzo_sprite(int x, int y, int ancho, int alto, const uint8_t *bitmap) {
+    int bytes_por_fila = (ancho + 7) / 8;
+    for (int fila = 0; fila < alto; fila++) {
+        const uint8_t *inicio_fila = bitmap + fila * bytes_por_fila;
+        for (int col = 0; col < ancho; col++) {
+            uint8_t byte = inicio_fila[col / 8];
+            if (byte & (0x80u >> (col & 7)))
+                lienzo_punto(x + col, y + fila, 1);
+        }
+    }
+}
+
 const uint8_t *lienzo_buffer(void) {
     return buffer;
 }

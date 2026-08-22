@@ -1,6 +1,7 @@
 #include "render.h"
 #include "lienzo.h"
 #include "fuente.h"
+#include "sprites.h"
 #include "configuracion.h"
 
 #define MARCADOR_ALTO   8    // franja superior reservada al marcador
@@ -9,6 +10,7 @@
 #define CARTEL_Y       40    // altura de los avisos sobre la partida
 #define CUENTA_ESCALA   5    // el numero de la cuenta atras, x5 (25 x 35 px)
 #define CUENTA_MARGEN   6    // hueco que se borra alrededor del numero
+#define BALA_TAM        2    // lado del cuadradito que representa una bala
 
 // Escribe el marcador con 3 digitos (centenas, decenas, unidades) en 'destino'.
 // No usamos sprintf: arrastra medio printf al binario para formatear 3 cifras.
@@ -32,24 +34,76 @@ static void dibujar_marcador(const Juego *j) {
     for (int x = 0; x < ANCHO; x++) lienzo_punto(x, MARCADOR_ALTO, 1);
 }
 
-// Campo de juego: ladrillos vivos, paleta y pelota.
-static void dibujar_campo(const Juego *j) {
-    for (int fila = 0; fila < LADRILLO_FILAS; fila++)
-        for (int col = 0; col < LADRILLO_COLUMNAS; col++)
-            if (j->ladrillos[fila][col])
-                lienzo_rectangulo(
-                    col * LADRILLO_ANCHO,
-                    LADRILLO_Y + fila * (LADRILLO_ALTO + LADRILLO_SEPARACION),
-                    LADRILLO_ANCHO - 1,      // el -1 deja el hueco vertical
-                    LADRILLO_ALTO);
+// Desplazamiento (en las 8 direcciones del sprite) contrario a hacia donde
+// apunta la nave: es donde va la llama del propulsor. Mismo orden que
+// SPRITES_NAVE: N, NE, E, SE, S, SO, O, NO.
+static const int8_t LLAMA_DX[8] = { 0, -1, -1, -1,  0,  1,  1,  1 };
+static const int8_t LLAMA_DY[8] = { 1,  1,  0, -1, -1, -1,  0,  1 };
 
-    lienzo_rectangulo(j->paleta_x, PALETA_Y, PALETA_ANCHO, PALETA_ALTO);
-    lienzo_rectangulo(j->pelota_x / 8, j->pelota_y / 8,
-                      PELOTA_TAM, PELOTA_TAM);   // de subpixeles a pixeles
+// La nave: se elige uno de los 8 sprites segun el angulo fino (ver juego.h).
+// Mientras esta invulnerable (recien reaparecida) parpadea saltandose la
+// mitad de los frames, para que se note sin necesitar texto ni color.
+static void dibujar_nave(const Juego *j) {
+    if (j->nave_invulnerable > 0 && (j->nave_invulnerable & 2)) return;
+
+    int direccion = (j->nave_angulo / ANGULO_SPRITE_DIV) & 7;
+    int cx = j->nave_x / SUBPIXEL;
+    int cy = j->nave_y / SUBPIXEL;
+    lienzo_sprite(cx - NAVE_LADO / 2, cy - NAVE_LADO / 2, NAVE_LADO, NAVE_LADO,
+                  SPRITES_NAVE[direccion]);
+
+    // Llama del propulsor: un cuadradito pegado a la popa mientras se empuja.
+    if (j->nave_empujando) {
+        int distancia = NAVE_LADO / 2 + 1;
+        int fx = cx + LLAMA_DX[direccion] * distancia;
+        int fy = cy + LLAMA_DY[direccion] * distancia;
+        lienzo_rectangulo(fx - 1, fy - 1, 2, 2);
+    }
+}
+
+static void dibujar_asteroides(const Juego *j) {
+    for (int i = 0; i < ASTEROIDES_MAX; i++) {
+        const Asteroide *a = &j->asteroides[i];
+        if (!a->activo) continue;
+
+        int lado;
+        const uint8_t *bitmap;
+        switch (a->tamano) {
+            case ASTEROIDE_GRANDE:
+                lado = ASTEROIDE_GRANDE_LADO;
+                bitmap = SPRITE_ASTEROIDE_GRANDE;
+                break;
+            case ASTEROIDE_MEDIANO:
+                lado = ASTEROIDE_MEDIANO_LADO;
+                bitmap = SPRITE_ASTEROIDE_MEDIANO;
+                break;
+            default:
+                lado = ASTEROIDE_PEQUENO_LADO;
+                bitmap = SPRITE_ASTEROIDE_PEQUENO;
+                break;
+        }
+        lienzo_sprite(a->x / SUBPIXEL - lado / 2, a->y / SUBPIXEL - lado / 2,
+                      lado, lado, bitmap);
+    }
+}
+
+static void dibujar_balas(const Juego *j) {
+    for (int i = 0; i < BALA_JUGADOR_MAX; i++) {
+        if (!j->balas[i].activa) continue;
+        lienzo_rectangulo(j->balas[i].x / SUBPIXEL - BALA_TAM / 2,
+                          j->balas[i].y / SUBPIXEL - BALA_TAM / 2,
+                          BALA_TAM, BALA_TAM);
+    }
+}
+
+static void dibujar_campo(const Juego *j) {
+    dibujar_asteroides(j);
+    dibujar_nave(j);
+    dibujar_balas(j);
 }
 
 // Cartel sobre la partida: hace hueco borrando una franja y la enmarca con
-// dos lineas, para que el texto se lea aunque haya ladrillos detras.
+// dos lineas, para que el texto se lea aunque haya asteroides detras.
 static void dibujar_cartel(int y, const char *texto) {
     int alto = FUENTE_ALTO + 6;
     lienzo_borrar_rectangulo(0, y - 3, ANCHO, alto);
@@ -61,15 +115,13 @@ static void dibujar_cartel(int y, const char *texto) {
 }
 
 // El numero de la cuenta atras, grande y en el centro, con el campo de juego
-// visible detras para que se vea donde va a salir la pelota.
+// visible detras para que se vea el mapa de asteroides antes de empezar.
 static void dibujar_cuenta(int numero) {
     int ancho = FUENTE_ANCHO * CUENTA_ESCALA;
     int alto  = FUENTE_ALTO  * CUENTA_ESCALA;
     int x = (ANCHO - ancho) / 2;
     int y = (ALTO  - alto)  / 2;
 
-    // Hueco en negro y marco, para que el numero no se confunda con los
-    // ladrillos que hay debajo.
     int mx = x - CUENTA_MARGEN, my = y - CUENTA_MARGEN;
     int mw = ancho + CUENTA_MARGEN * 2, mh = alto + CUENTA_MARGEN * 2;
     lienzo_borrar_rectangulo(mx, my, mw, mh);
@@ -82,7 +134,7 @@ static void dibujar_cuenta(int numero) {
 }
 
 static void dibujar_titulo(void) {
-    fuente_texto_centrado(8, "BREAKOUT");
+    fuente_texto_centrado(8, "ASTEROIDS");
     fuente_texto_centrado(18, "RP2040");
     fuente_texto_centrado(28, "ERICK RASHON");
 }
@@ -115,13 +167,6 @@ void render_dibujar(const Juego *j, int record) {
             dibujar_marcador(j);
             dibujar_campo(j);
             dibujar_cuenta(j->cuenta);
-            break;
-
-        case JUEGO_PAUSADO:
-            // La partida se sigue viendo debajo: solo se le pone el cartel.
-            dibujar_marcador(j);
-            dibujar_campo(j);
-            dibujar_cartel(CARTEL_Y, "PAUSA");
             break;
 
         case JUEGO_MENU:

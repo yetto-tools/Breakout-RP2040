@@ -1,6 +1,14 @@
 // ============================================================================
-//  BREAKOUT - RP2040 + OLED SSD1306 128x64 (I2C) + joystick analogico
+//  ASTEROIDS - RP2040 + OLED SSD1306 128x64 (I2C) + joystick analogico
 //  C puro, Pico SDK 2.3.0
+//
+//  Nace del Breakout de este mismo repositorio, pero es el que mas se aleja:
+//  la nave tiene inercia real (empuje + friccion suave, no un carril fijo) y
+//  usa los DOS ejes del joystick a la vez, uno para girar y otro para
+//  empujar. Los asteroides no son ladrillos en una cuadricula: flotan libres,
+//  envuelven la pantalla por los bordes y se parten en trozos mas pequenos al
+//  recibir un disparo. Todo el arte (nave en 8 direcciones, tres tallas de
+//  roca) son sprites de verdad, en src/sprites.h, no rectangulos.
 //
 //  Este archivo es la RAIZ DE COMPOSICION: enciende el hardware y ejecuta el
 //  bucle del NUCLEO 0. No contiene reglas del juego ni codigo de dibujo; solo
@@ -9,7 +17,8 @@
 //  MAPA DE MODULOS (de abajo hacia arriba)
 //
 //    src/configuracion.h  pines y medidas del hardware
-//    src/lienzo.*         framebuffer en RAM + pixeles y rectangulos
+//    src/lienzo.*         framebuffer en RAM + pixeles, rectangulos y sprites
+//    src/sprites.*        el arte: bitmaps de la nave y los asteroides
 //    src/fuente.*         fuente 5x7, escribe texto en el lienzo
 //    src/pantalla.*       driver SSD1306: vuelca el lienzo por I2C con DMA
 //    src/entrada.*        joystick: ejes por ADC y boton por interrupcion
@@ -42,13 +51,17 @@
 //  Espera mas abajo. El nucleo 0 da una vuelta cada MS_FRAME milisegundos.
 //
 //  CONTROLES
-//    joystick eje Y  mueve la paleta (ver main: se elige el eje ahi)
-//    boton SW        empieza la partida / pausa y reanuda
+//    joystick, un eje    gira la nave (ver main: se elige el eje ahi)
+//    joystick, otro eje  empuja hacia donde apunta la nave (sin marcha atras,
+//                        como en el arcade original)
+//    boton SW            dispara durante la partida; fuera de ella, empieza
+//
+//    Un solo boton fisico y sin pausa a proposito: ver la nota en juego.h.
 //
 //  UN FRAME (nucleo 0)
-//    1. leer el joystick            (entrada)
-//    2. avanzar la simulacion       (juego)
-//    3. pedirle el dibujo al pintor (pintor -> nucleo 1: render + pantalla)
+//    1. leer el joystick y el boton   (entrada)
+//    2. avanzar la simulacion         (juego)
+//    3. pedirle el dibujo al pintor   (pintor -> nucleo 1: render + pantalla)
 //    4. esperar al siguiente frame, sacando notas mientras
 //
 //  CONEXIONES: ver src/configuracion.h
@@ -131,10 +144,9 @@ static void esperar_frame(void) {
 // se borra esta funcion y no hay que tocar juego.c.
 static void sonar_eventos(EventoJuego evento) {
     // Solo un efecto por frame, del mas importante al menos: si en el mismo
-    // paso rompes un ladrillo y tocas un muro, se oye el ladrillo.
-    if      (evento & EVENTO_LADRILLO) sonido_tono(EFECTO_LADRILLO_HZ, EFECTO_LADRILLO_MS);
-    else if (evento & EVENTO_PALETA)   sonido_tono(EFECTO_PALETA_HZ,   EFECTO_PALETA_MS);
-    else if (evento & EVENTO_MURO)     sonido_tono(EFECTO_MURO_HZ,     EFECTO_MURO_MS);
+    // paso disparas y revientas un asteroide, se oye el asteroide.
+    if      (evento & EVENTO_ASTEROIDE) sonido_tono(EFECTO_ASTEROIDE_HZ, EFECTO_ASTEROIDE_MS);
+    else if (evento & EVENTO_DISPARO)   sonido_tono(EFECTO_DISPARO_HZ,   EFECTO_DISPARO_MS);
 }
 
 // La musica de cada pantalla, solo al ENTRAR en ella.
@@ -142,7 +154,6 @@ static void sonar_estado(EstadoJuego estado) {
     switch (estado) {
         case JUEGO_GANADO:  sonido_melodia(MELODIA_VICTORIA, MELODIA_VICTORIA_N); break;
         case JUEGO_PERDIDO: sonido_melodia(MELODIA_DERROTA,  MELODIA_DERROTA_N);  break;
-        case JUEGO_PAUSADO: sonido_tono(EFECTO_PAUSA_HZ, EFECTO_PAUSA_MS);        break;
         default: break;
     }
 }
@@ -158,12 +169,13 @@ int main(void) {
 
     // Deja constancia por USB de que binario esta corriendo. Si el terminal
     // aun no estaba abierto se pierde: la version tambien se ve en el menu.
-    puts("BREAKOUT RP2040 " VERSION_ETIQUETA);
+    puts("ASTEROIDS RP2040 " VERSION_ETIQUETA);
 
-    // rand() sin semilla da SIEMPRE la misma secuencia: la pelota salia hacia
-    // el mismo lado en cada arranque. get_rand_32() saca entropia de verdad
-    // del oscilador en anillo del chip. Se siembra aqui, no en juego.c, para
-    // que las reglas del juego sigan sin incluir el SDK.
+    // rand() sin semilla da SIEMPRE la misma secuencia: los asteroides
+    // saldrian del mismo borde, con la misma velocidad, en cada arranque.
+    // get_rand_32() saca entropia de verdad del oscilador en anillo del
+    // chip. Se siembra aqui, no en juego.c, para que las reglas del juego
+    // sigan sin incluir el SDK.
     srand(get_rand_32());
 
     // pintor_iniciar() enciende la pantalla y lanza el nucleo 1. Va antes que
@@ -216,21 +228,15 @@ int main(void) {
         if (espera != ESPERA_NADA) {
             if (!time_reached(espera_hasta)) { esperar_frame(); continue; }
             if (espera == ESPERA_CUENTA) juego_avanzar_cuenta(&juego);
-            else                         juego_sacar_pelota(&juego);
             espera = ESPERA_NADA;
             esperar_frame();
             continue;
         }
 
+        // El boton tiene un solo trabajo por pantalla: aqui solo se lee el
+        // flanco. Fuera de partida arranca una partida nueva; en partida se
+        // lo pasa a juego_actualizar() como disparo.
         bool pulsado = entrada_boton_pulsado();
-
-        // --- Pausa: el mismo boton congela y reanuda la partida ---
-        if (pulsado && (juego.estado == JUEGO_JUGANDO ||
-                        juego.estado == JUEGO_PAUSADO)) {
-            juego_alternar_pausa(&juego);
-            pulsado = false;   // el flanco se consume aqui: esta pulsacion no
-                               // debe contar ademas como "empezar partida"
-        }
 
         // --- Musica al cambiar de pantalla, una sola vez ---
         if (juego.estado != estado_anterior) {
@@ -259,7 +265,7 @@ int main(void) {
             continue;
         }
 
-        // --- Fuera de partida: menu, pausa, derrota o victoria ---
+        // --- Fuera de partida: menu, derrota o victoria ---
         if (juego.estado != JUEGO_JUGANDO) {
             pintor_dibujar(&juego, record, false);
             if (pulsado) juego_nueva_partida(&juego);
@@ -268,10 +274,12 @@ int main(void) {
         }
 
         // --- Partida en curso: un paso de simulacion por vuelta ---
-        // Que eje mueve la paleta depende de como este montado el joystick.
-        // El menos invierte el sentido: en este montaje, VRy crece hacia el
-        // lado contrario al que esperamos, y sin el la paleta va al reves.
-        EventoJuego evento = juego_actualizar(&juego, -entrada_eje_y());
+        // Que eje gira y cual empuja depende de como este montado el
+        // joystick. Si al probar la placa sale al reves (gira lo que
+        // deberia empujar, o el sentido del giro esta cambiado), es
+        // cuestion de intercambiar los ejes o anteponer un menos aqui, igual
+        // que se hizo en el Breakout original con la paleta.
+        EventoJuego evento = juego_actualizar(&juego, entrada_eje_x(), entrada_eje_y(), pulsado);
 
         if (evento & EVENTO_VIDA_PERDIDA) {
             pintor_dibujar(&juego, record, true);

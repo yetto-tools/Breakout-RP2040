@@ -30,6 +30,14 @@ void lienzo_rectangulo(int x, int y, int ancho, int alto);
 // escribir un cartel encima de lo que ya estaba dibujado.
 void lienzo_borrar_rectangulo(int x, int y, int ancho, int alto);
 
+// Vuelca un sprite monocromo con la esquina superior izquierda en (x, y).
+// Formato del bitmap: filas de arriba a abajo, cada fila empaquetada en
+// ceil(ancho/8) bytes, bit mas significativo primero (el bit 7 del primer
+// byte es el pixel (0,0) de esa fila). Solo se ENCIENDEN los bits a 1; los
+// bits a 0 se dejan tal cual estuviera el lienzo, asi los sprites se pueden
+// solapar sin que el mas nuevo le coma un rectangulo negro al mas viejo.
+void lienzo_sprite(int x, int y, int ancho, int alto, const uint8_t *bitmap);
+
 // Acceso de solo lectura al buffer, para que pantalla.c lo envie por I2C.
 const uint8_t *lienzo_buffer(void);
 
