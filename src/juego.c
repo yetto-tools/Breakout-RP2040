@@ -12,18 +12,26 @@ static void poner_ladrillos(Juego *j) {
     j->restantes = LADRILLOS_TOTAL;
 }
 
+static void reiniciar_powerup(Juego *j) {
+    j->powerup_tipo = POWERUP_NINGUNO;
+    j->powerup_x = 0;
+    j->powerup_y = 0;
+}
+
 void juego_sacar_pelota(Juego *j) {
-    j->pelota_x = (j->paleta_x + PALETA_ANCHO / 2) * 8;
+    j->pelota_x = (j->paleta_x + j->paleta_ancho / 2) * 8;
     j->pelota_y = (PALETA_Y - 6) * 8;
     j->velocidad_x = (rand() & 1) ? VELOCIDAD : -VELOCIDAD;  // lado al azar
     j->velocidad_y = -VELOCIDAD;                             // siempre arriba
 }
 
 void juego_iniciar(Juego *j) {
-    j->paleta_x = CAMPO_X_MIN + (CAMPO_ANCHO - PALETA_ANCHO) / 2;
+    j->paleta_ancho = PALETA_ANCHO;
+    j->paleta_x = CAMPO_X_MIN + (CAMPO_ANCHO - j->paleta_ancho) / 2;
     j->puntos = 0;
     j->vidas = VIDAS_INICIALES;
     poner_ladrillos(j);
+    reiniciar_powerup(j);
     juego_sacar_pelota(j);
     j->cuenta = CUENTA_PRIMERO;
     j->estado = JUEGO_MENU;
@@ -32,8 +40,10 @@ void juego_iniciar(Juego *j) {
 void juego_nueva_partida(Juego *j) {
     j->puntos = 0;
     j->vidas = VIDAS_INICIALES;
-    j->paleta_x = CAMPO_X_MIN + (CAMPO_ANCHO - PALETA_ANCHO) / 2;
+    j->paleta_ancho = PALETA_ANCHO;
+    j->paleta_x = CAMPO_X_MIN + (CAMPO_ANCHO - j->paleta_ancho) / 2;
     poner_ladrillos(j);
+    reiniciar_powerup(j);
     juego_sacar_pelota(j);
     j->cuenta = CUENTA_PRIMERO;
     j->estado = JUEGO_CUENTA;   // no se juega hasta que acabe la cuenta
@@ -69,6 +79,13 @@ static int romper_ladrillo(Juego *j, int x, int y) {
             j->ladrillos[fila][col] = 0;
             j->puntos += PUNTOS_POR_LADRILLO;
             j->restantes--;
+
+            if (j->powerup_tipo == POWERUP_NINGUNO &&
+                rand() % POWERUP_PROBABILIDAD == 0) {
+                j->powerup_tipo = (TipoPowerup)(1 + rand() % 3);
+                j->powerup_x = borde_x + (LADRILLO_ANCHO - POWERUP_TAM) / 2;
+                j->powerup_y = borde_y + LADRILLO_ALTO;
+            }
             return 1;
         }
     }
@@ -82,8 +99,8 @@ static void mover_paleta(Juego *j, int eje_x) {
         j->paleta_x += eje_x * PASO_PALETA / 2048;
 
     if (j->paleta_x < CAMPO_X_MIN) j->paleta_x = CAMPO_X_MIN;
-    if (j->paleta_x > CAMPO_X_MAX - PALETA_ANCHO)
-        j->paleta_x = CAMPO_X_MAX - PALETA_ANCHO;
+    if (j->paleta_x > CAMPO_X_MAX - j->paleta_ancho)
+        j->paleta_x = CAMPO_X_MAX - j->paleta_ancho;
 }
 
 // Rebote en la paleta: el punto de impacto decide el angulo de salida.
@@ -95,14 +112,14 @@ static int rebotar_en_paleta(Juego *j) {
     int baja        = j->velocidad_y > 0;
     int toca_alto   = py + PELOTA_TAM >= PALETA_Y && py < PALETA_Y + PALETA_ALTO;
     int toca_ancho  = px + PELOTA_TAM > j->paleta_x &&
-                      px < j->paleta_x + PALETA_ANCHO;
+                      px < j->paleta_x + j->paleta_ancho;
     if (!(baja && toca_alto && toca_ancho)) return 0;
 
     j->pelota_y = (PALETA_Y - PELOTA_TAM) * 8;
     j->velocidad_y = -VELOCIDAD;
 
-    int desvio = (px + PELOTA_TAM / 2) - (j->paleta_x + PALETA_ANCHO / 2);
-    j->velocidad_x = desvio * 20 / (PALETA_ANCHO / 2);
+    int desvio = (px + PELOTA_TAM / 2) - (j->paleta_x + j->paleta_ancho / 2);
+    j->velocidad_x = desvio * 20 / (j->paleta_ancho / 2);
     // Un rebote totalmente vertical dejaria la pelota rebotando eternamente
     // en la misma columna, asi que se le fuerza un minimo horizontal.
     if (j->velocidad_x > -8 && j->velocidad_x < 8)
@@ -111,10 +128,48 @@ static int rebotar_en_paleta(Juego *j) {
     return 1;
 }
 
+static EventoJuego actualizar_powerup(Juego *j) {
+    if (j->powerup_tipo == POWERUP_NINGUNO) return EVENTO_NADA;
+
+    j->powerup_y += POWERUP_CAIDA;
+
+    int toca_alto = j->powerup_y + POWERUP_TAM >= PALETA_Y &&
+                    j->powerup_y < PALETA_Y + PALETA_ALTO;
+    int toca_ancho = j->powerup_x + POWERUP_TAM > j->paleta_x &&
+                     j->powerup_x < j->paleta_x + j->paleta_ancho;
+    if (toca_alto && toca_ancho) {
+        TipoPowerup tipo = j->powerup_tipo;
+        reiniciar_powerup(j);
+
+        if (tipo == POWERUP_PALETA) {
+            int centro = j->paleta_x + j->paleta_ancho / 2;
+            j->paleta_ancho = PALETA_ANCHO_POWERUP;
+            j->paleta_x = centro - j->paleta_ancho / 2;
+            if (j->paleta_x < CAMPO_X_MIN) j->paleta_x = CAMPO_X_MIN;
+            if (j->paleta_x > CAMPO_X_MAX - j->paleta_ancho)
+                j->paleta_x = CAMPO_X_MAX - j->paleta_ancho;
+        } else if (tipo == POWERUP_LENTO) {
+            j->velocidad_x = j->velocidad_x * 3 / 4;
+            j->velocidad_y = j->velocidad_y * 3 / 4;
+            if (j->velocidad_x > -8 && j->velocidad_x < 8)
+                j->velocidad_x = j->velocidad_x < 0 ? -8 : 8;
+            if (j->velocidad_y > -16 && j->velocidad_y < 16)
+                j->velocidad_y = j->velocidad_y < 0 ? -16 : 16;
+        } else if (tipo == POWERUP_VIDA && j->vidas < VIDAS_MAXIMAS) {
+            j->vidas++;
+        }
+        return EVENTO_POWERUP;
+    }
+
+    if (j->powerup_y >= ALTO) reiniciar_powerup(j);
+    return EVENTO_NADA;
+}
+
 EventoJuego juego_actualizar(Juego *j, int eje_x) {
     EventoJuego eventos = EVENTO_NADA;
 
     mover_paleta(j, eje_x);
+    eventos |= actualizar_powerup(j);
 
     // Los ejes se resuelven por separado. Asi, al chocar con un ladrillo,
     // sabemos que componente invertir: solo se deshace el eje que causo

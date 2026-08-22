@@ -61,12 +61,31 @@ static void dibujar_campo(const Juego *j) {
     // Paleta con un filo mas claro arriba: nada de bitmap todavia, pero ya
     // no es un bloque plano.
     lienzo_color(COLOR_CIAN);
-    lienzo_rectangulo(j->paleta_x, PALETA_Y, PALETA_ANCHO, PALETA_ALTO);
+    lienzo_rectangulo(j->paleta_x, PALETA_Y, j->paleta_ancho, PALETA_ALTO);
     lienzo_color(COLOR_BLANCO);
-    lienzo_rectangulo(j->paleta_x, PALETA_Y, PALETA_ANCHO, 2);
+    lienzo_rectangulo(j->paleta_x, PALETA_Y, j->paleta_ancho, 2);
 
     lienzo_sprite(j->pelota_x / 8, j->pelota_y / 8,
                   SPRITE_PELOTA_LADO, SPRITE_PELOTA_LADO, SPRITE_PELOTA);
+
+    if (j->powerup_tipo != POWERUP_NINGUNO) {
+        uint16_t color = j->powerup_tipo == POWERUP_PALETA ? COLOR_CIAN :
+                         j->powerup_tipo == POWERUP_LENTO  ? COLOR_AZUL :
+                                                            COLOR_VERDE;
+        lienzo_color(color);
+        lienzo_rectangulo(j->powerup_x, j->powerup_y,
+                          POWERUP_TAM, POWERUP_TAM);
+        lienzo_color(COLOR_BLANCO);
+        if (j->powerup_tipo == POWERUP_PALETA) {
+            lienzo_rectangulo(j->powerup_x + 2, j->powerup_y + 5, 8, 2);
+        } else if (j->powerup_tipo == POWERUP_LENTO) {
+            lienzo_rectangulo(j->powerup_x + 5, j->powerup_y + 2, 2, 8);
+            lienzo_rectangulo(j->powerup_x + 2, j->powerup_y + 5, 8, 2);
+        } else {
+            lienzo_rectangulo(j->powerup_x + 5, j->powerup_y + 2, 2, 8);
+            lienzo_rectangulo(j->powerup_x + 2, j->powerup_y + 5, 8, 2);
+        }
+    }
 }
 
 // Cartel sobre la partida: hace hueco borrando una franja y la enmarca con

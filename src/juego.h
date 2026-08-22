@@ -29,9 +29,16 @@
 
 // --- Paleta y pelota ---
 #define PALETA_ANCHO        56
+#define PALETA_ANCHO_POWERUP 80
 #define PALETA_ALTO         10
 #define PALETA_Y            250
 #define PELOTA_TAM          8       // coincide con SPRITE_PELOTA_LADO
+
+// --- Power-ups ---
+#define POWERUP_TAM         12
+#define POWERUP_CAIDA       2       // pixeles por frame
+#define POWERUP_PROBABILIDAD 5      // 1 de cada 5 ladrillos
+#define VIDAS_MAXIMAS       5
 
 // --- Campo ---
 #define MURO_SUPERIOR       30      // justo debajo de la barra del marcador
@@ -55,6 +62,13 @@ typedef enum {
     JUEGO_GANADO       // no quedan ladrillos
 } EstadoJuego;
 
+typedef enum {
+    POWERUP_NINGUNO,
+    POWERUP_PALETA,
+    POWERUP_LENTO,
+    POWERUP_VIDA
+} TipoPowerup;
+
 // Lo que ha ocurrido en el ultimo paso. Son BANDERAS que se combinan con OR,
 // porque en un mismo frame pueden pasar varias cosas (romper un ladrillo y
 // tocar un muro, por ejemplo). Se consultan con &:
@@ -68,7 +82,8 @@ typedef enum {
     EVENTO_MURO         = 1 << 0,   // rebote en pared o techo
     EVENTO_LADRILLO     = 1 << 1,   // ladrillo roto
     EVENTO_PALETA       = 1 << 2,   // rebote en la paleta
-    EVENTO_VIDA_PERDIDA = 1 << 3    // la pelota se escapo por abajo
+    EVENTO_VIDA_PERDIDA = 1 << 3,   // la pelota se escapo por abajo
+    EVENTO_POWERUP      = 1 << 4    // la paleta recogio una mejora
 } EventoJuego;
 
 // Todo el estado de la partida en una sola estructura: no hay variables
@@ -76,12 +91,15 @@ typedef enum {
 typedef struct {
     uint8_t     ladrillos[LADRILLO_FILAS][LADRILLO_COLUMNAS];  // 1 = vivo
     int         paleta_x;
+    int         paleta_ancho;
     int         pelota_x, pelota_y;      // en subpixeles (pixel * 8)
     int         velocidad_x, velocidad_y;
     int         puntos;
     int         vidas;
     int         restantes;               // ladrillos vivos
     int         cuenta;                  // numero visible en JUEGO_CUENTA
+    TipoPowerup powerup_tipo;
+    int         powerup_x, powerup_y;
     EstadoJuego estado;
 } Juego;
 

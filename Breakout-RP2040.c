@@ -40,6 +40,7 @@
 // ============================================================================
 
 #include "pico/stdlib.h"
+#include <stdlib.h>
 #include "juego.h"
 #include "render.h"
 #include "lienzo.h"
@@ -95,7 +96,7 @@ static void agregar_banda(BandaSucia *bandas, int *cantidad, int y0, int y1) {
 
 static void volcar_cambios(const Juego *antes, const Juego *ahora,
                            EventoJuego evento) {
-    BandaSucia bandas[4];
+    BandaSucia bandas[5];
     int cantidad = 0;
 
     int pelota_antes = antes->pelota_y / 8;
@@ -104,8 +105,16 @@ static void volcar_cambios(const Juego *antes, const Juego *ahora,
     int pelota_y1 = pelota_antes > pelota_ahora ? pelota_antes : pelota_ahora;
     agregar_banda(bandas, &cantidad, pelota_y0, pelota_y1 + PELOTA_TAM);
 
-    if (antes->paleta_x != ahora->paleta_x)
+    if (antes->paleta_x != ahora->paleta_x ||
+        antes->paleta_ancho != ahora->paleta_ancho)
         agregar_banda(bandas, &cantidad, PALETA_Y, PALETA_Y + PALETA_ALTO);
+
+    if (antes->powerup_tipo != POWERUP_NINGUNO)
+        agregar_banda(bandas, &cantidad, antes->powerup_y,
+                      antes->powerup_y + POWERUP_TAM);
+    if (ahora->powerup_tipo != POWERUP_NINGUNO)
+        agregar_banda(bandas, &cantidad, ahora->powerup_y,
+                      ahora->powerup_y + POWERUP_TAM);
 
     if (evento & EVENTO_LADRILLO) {
         int ladrillos_alto = LADRILLO_FILAS * LADRILLO_ALTO +
@@ -114,6 +123,10 @@ static void volcar_cambios(const Juego *antes, const Juego *ahora,
                       LADRILLO_Y + ladrillos_alto);
         agregar_banda(bandas, &cantidad, MARGEN_SEGURO_Y, MURO_SUPERIOR);
     }
+
+
+    if (evento & EVENTO_POWERUP)
+        agregar_banda(bandas, &cantidad, MARGEN_SEGURO_Y, MURO_SUPERIOR);
 
     const uint16_t *buffer = lienzo_buffer();
     for (int i = 0; i < cantidad; i++)
@@ -128,7 +141,8 @@ static void volcar_cambios(const Juego *antes, const Juego *ahora,
 static void sonar_eventos(EventoJuego evento) {
     // Solo un efecto por frame, del mas importante al menos: si en el mismo
     // paso rompes un ladrillo y tocas un muro, se oye el ladrillo.
-    if      (evento & EVENTO_LADRILLO) sonido_tono(EFECTO_LADRILLO_HZ, EFECTO_LADRILLO_MS);
+    if      (evento & EVENTO_POWERUP)  sonido_tono(EFECTO_POWERUP_HZ,  EFECTO_POWERUP_MS);
+    else if (evento & EVENTO_LADRILLO) sonido_tono(EFECTO_LADRILLO_HZ, EFECTO_LADRILLO_MS);
     else if (evento & EVENTO_PALETA)   sonido_tono(EFECTO_PALETA_HZ,   EFECTO_PALETA_MS);
     else if (evento & EVENTO_MURO)     sonido_tono(EFECTO_MURO_HZ,     EFECTO_MURO_MS);
 }
@@ -149,6 +163,11 @@ int main(void) {
     pantalla_iniciar();
     entrada_iniciar();
     sonido_iniciar();
+
+    // El ruido de los ADC y el instante de arranque evitan la misma secuencia
+    // de power-ups en cada encendido.
+    srand(time_us_32() ^ (uint32_t)entrada_eje_x() ^
+          ((uint32_t)entrada_eje_y() << 12));
 
     lienzo_limpiar();
     pantalla_volcar(lienzo_buffer());   // arranca con la pantalla en negro
