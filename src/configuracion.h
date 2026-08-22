@@ -32,8 +32,14 @@
 #define PANTALLA_DIR    0x3C           // algunos modulos usan 0x3D pantalla Pantalla Oled 128×64 0.96″ SSD1306 I2C DST-015-D LCD
 
 // --- Joystick ---
-#define PIN_VRX         26             // ADC0 - eje horizontal
-#define PIN_VRY         27             // ADC1 - eje vertical (sin usar aun)
+// El modulo esta montado fisicamente rotado 90 grados: VRX (ADC0) entrega el
+// eje vertical real del joystick y VRY (ADC1) el horizontal, al reves de lo
+// que sugieren sus nombres. En vez de recablear, el intercambio se resuelve
+// en software al leer los ejes (ver Breakout-RP2040.c, junto a
+// juego_actualizar): se pasa -entrada_eje_y() como horizontal y
+// entrada_eje_x() como vertical.
+#define PIN_VRX         26             // ADC0 - eje vertical real del joystick
+#define PIN_VRY         27             // ADC1 - eje horizontal real del joystick
 #define PIN_SW          22             // pulsador del joystick
 
 // --- Buzzer PASIVO (el activo no puede cambiar de tono) ---

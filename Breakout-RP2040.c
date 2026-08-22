@@ -276,11 +276,15 @@ int main(void) {
         }
 
         // --- Partida en curso: un paso de simulacion por vuelta ---
-        // Sin inversion de signo todavia: si al probar la placa el joystick
-        // responde al reves (por ejemplo, "arriba" acelera la caida en vez
-        // de girar la pieza), es cuestion de anteponer un menos aqui, igual
-        // que se hizo con la paleta en el Breakout original.
-        EventoJuego evento = juego_actualizar(&juego, entrada_eje_x(), entrada_eje_y());
+        // El joystick esta montado fisicamente rotado 90 grados: lo que el
+        // firmware lee como eje Y (VRY) es el eje horizontal real del
+        // joystick, y lo que lee como eje X (VRX) es el vertical. Por eso se
+        // intercambian aqui en vez de recablear el modulo. Si tras esto
+        // quedara al reves (p.ej. "arriba" acelera la caida en vez de girar
+        // la pieza), es cuestion de anteponer un menos al eje que corresponda.
+        // El eje horizontal salio invertido tras el intercambio (izquierda
+        // movia a la derecha): de ahi el menos.
+        EventoJuego evento = juego_actualizar(&juego, -entrada_eje_y(), entrada_eje_x());
 
         if (evento & EVENTO_LINEA) {
             pintor_dibujar(&juego, record, true);
