@@ -1,5 +1,5 @@
 // ============================================================================
-//  BREAKOUT - RP2040 + OLED SSD1306 128x64 (I2C) + joystick analogico
+//  BREAKOUT - RP2040 + TFT ST7789U3 240x280 RGB565 (SPI) + joystick analogico
 //  C puro, Pico SDK 2.3.0
 //
 //  Este archivo es la RAIZ DE COMPOSICION: enciende el hardware y ejecuta el
@@ -9,9 +9,11 @@
 //  MAPA DE MODULOS (de abajo hacia arriba)
 //
 //    src/configuracion.h  pines y medidas del hardware
-//    src/lienzo.*         framebuffer en RAM + pixeles y rectangulos
+//    src/st7789.*         driver generico del controlador ST7789 (SPI)
+//    src/lienzo.*         framebuffer RGB565 en RAM + pixeles y rectangulos
 //    src/fuente.*         fuente 5x7, escribe texto en el lienzo
-//    src/pantalla.*       driver SSD1306: vuelca el lienzo por I2C
+//    src/sprites.*        bitmaps RGB565 dibujados a mano (pelota)
+//    src/pantalla.*       adaptador: vuelca el lienzo al ST7789 por SPI
 //    src/entrada.*        joystick: eje X por ADC y boton por GPIO
 //    src/juego.*          las reglas. NO incluye nada del Pico SDK
 //    src/render.*         convierte el estado del juego en pixeles
@@ -32,7 +34,7 @@
 //    1. leer el joystick            (entrada)
 //    2. avanzar la simulacion       (juego)
 //    3. pintar el estado en RAM     (render -> lienzo)
-//    4. volcar el lienzo al OLED    (pantalla)
+//    4. volcar el lienzo al TFT     (pantalla)
 //
 //  CONEXIONES: ver src/configuracion.h
 // ============================================================================
@@ -47,7 +49,7 @@
 #include "musica.h"
 
 #define MS_MENU             30    // menu y pausa no necesitan ir rapido
-#define MS_FRAME             5    // el volcado por I2C ya cuesta unos 23 ms
+#define MS_FRAME             0    // el volcado SPI del frame ya cuesta ~36 ms a 30 MHz
 #define MS_PAUSA_VIDA      700    // tiempo para leer "VIDA MENOS"
 #define MS_MELODIA_VIDA    320    // lo que dura MELODIA_VIDA_PERDIDA
 #define MS_CUENTA          600    // cuanto se ve cada numero de la cuenta

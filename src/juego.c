@@ -3,7 +3,7 @@
 #include "configuracion.h"    // solo por ANCHO / ALTO del campo de juego
 
 #define ZONA_MUERTA   300     // el joystick nunca reposa exacto en el centro
-#define PASO_PALETA   6       // pixeles por frame al fondo del recorrido
+#define PASO_PALETA   12      // pixeles por frame al fondo del recorrido
 
 static void poner_ladrillos(Juego *j) {
     for (int fila = 0; fila < LADRILLO_FILAS; fila++)
@@ -104,8 +104,8 @@ static int rebotar_en_paleta(Juego *j) {
     j->velocidad_x = desvio * 20 / (PALETA_ANCHO / 2);
     // Un rebote totalmente vertical dejaria la pelota rebotando eternamente
     // en la misma columna, asi que se le fuerza un minimo horizontal.
-    if (j->velocidad_x > -4 && j->velocidad_x < 4)
-        j->velocidad_x = (j->velocidad_x < 0) ? -4 : 4;
+    if (j->velocidad_x > -8 && j->velocidad_x < 8)
+        j->velocidad_x = (j->velocidad_x < 0) ? -8 : 8;
 
     return 1;
 }

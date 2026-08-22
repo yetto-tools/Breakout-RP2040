@@ -4,23 +4,27 @@
 //  Si cambias un cable de sitio, este es el UNICO archivo que tocas.
 //
 //  CONEXIONES
-//    OLED GND -> GND        Joystick GND -> GND
-//    OLED VCC -> 3V3(OUT)   Joystick +5V -> 3V3(OUT)   <-- NO usar VBUS/5V
-//    OLED SCL -> GP9        Joystick VRx -> GP26 (ADC0)
-//    OLED SDA -> GP8        Joystick VRy -> GP27 (ADC1)
-//                           Joystick SW  -> GP22
-//
-//    Buzzer pasivo: + -> GP15,  - -> GND
+//    TFT GND  -> GND        Joystick GND -> GND
+//    TFT VCC  -> 3V3(OUT)   Joystick +5V -> 3V3(OUT)   <-- NO usar VBUS/5V
+//    TFT SCK  -> GP18       Joystick VRx -> GP26 (ADC0)
+//    TFT MOSI -> GP19       Joystick VRy -> GP27 (ADC1)
+//    TFT CS   -> GP17       Joystick SW  -> GP22
+//    TFT DC   -> GP16
+//    TFT RST  -> GP20       Buzzer pasivo: + -> GP15, - -> GND
+//    TFT BL   -> GP21
 // ============================================================================
 #ifndef CONFIGURACION_H
 #define CONFIGURACION_H
 
-// --- Bus I2C de la pantalla ---
-#define I2C_PUERTO      i2c0
-#define I2C_SDA         8
-#define I2C_SCL         9
-#define I2C_HZ          (400 * 1000)   // si va lento, prueba 1000 * 1000
-#define PANTALLA_DIR    0x3C           // algunos modulos usan 0x3D pantalla Pantalla Oled 128×64 0.96″ SSD1306 I2C DST-015-D LCD
+// --- Bus SPI de la pantalla TFT ST7789 ---
+#define SPI_PUERTO      0                  // 0 = spi0, 1 = spi1
+#define SPI_HZ          (30 * 1000 * 1000) // si se ven artefactos, baja a 10 MHz
+#define PIN_SCK         18
+#define PIN_MOSI        19
+#define PIN_CS          17
+#define PIN_DC          16
+#define PIN_RST         20
+#define PIN_BL          21
 
 // --- Joystick ---
 #define PIN_VRX         26             // ADC0 - eje horizontal
@@ -31,8 +35,8 @@
 // Cualquier GPIO libre sirve: el PWM del RP2040 esta disponible en todos.
 #define PIN_BUZZER      15
 
-// --- Geometria del panel OLED ---
-#define ANCHO           128
-#define ALTO            64
+// --- Geometria del panel TFT (ST7789U3, 240x280 RGB565) ---
+#define ANCHO           240
+#define ALTO            280
 
 #endif // CONFIGURACION_H

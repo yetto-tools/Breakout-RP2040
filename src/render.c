@@ -1,14 +1,23 @@
 #include "render.h"
 #include "lienzo.h"
 #include "fuente.h"
+#include "sprites.h"
 #include "configuracion.h"
 
-#define MARCADOR_ALTO   8    // franja superior reservada al marcador
-#define VIDA_TAM        4    // lado del cuadrito que representa una vida
-#define VIDA_PASO       6    // separacion entre cuadritos
-#define CARTEL_Y       40    // altura de los avisos sobre la partida
-#define CUENTA_ESCALA   5    // el numero de la cuenta atras, x5 (25 x 35 px)
-#define CUENTA_MARGEN   6    // hueco que se borra alrededor del numero
+#define MARCADOR_ALTO   20   // franja superior reservada al marcador
+#define VIDA_TAM        10   // lado del cuadrito que representa una vida
+#define VIDA_PASO       16   // separacion entre cuadritos
+#define CARTEL_Y        150  // altura de los avisos sobre la partida
+#define CUENTA_ESCALA   10   // el numero de la cuenta atras, x10 (50 x 70 px)
+#define CUENTA_MARGEN   16   // hueco que se borra alrededor del numero
+
+// Un color por fila de ladrillos, de arriba a abajo: mismo efecto "arcoiris"
+// que en las maquinas Breakout clasicas y ayuda a distinguir filas de un
+// vistazo aunque no haya separacion vertical grande.
+static const uint16_t COLOR_FILA[LADRILLO_FILAS] = {
+    COLOR_ROJO, COLOR_NARANJA, COLOR_AMARILLO,
+    COLOR_VERDE, COLOR_CIAN,   COLOR_AZUL,
+};
 
 // Escribe el marcador con 3 digitos (centenas, decenas, unidades) en 'destino'.
 // No usamos sprintf: arrastra medio printf al binario para formatear 3 cifras.
@@ -23,41 +32,54 @@ static void dibujar_marcador(const Juego *j) {
     char texto[4];
     formatear_puntos(texto, j->puntos);
     texto[3] = '\0';
-    fuente_texto(0, 0, texto);
+    lienzo_color(COLOR_BLANCO);
+    fuente_texto_grande(4, 4, texto, 2);
 
+    lienzo_color(COLOR_AMARILLO);
     for (int i = 0; i < j->vidas; i++)
-        lienzo_rectangulo(ANCHO - VIDA_TAM - i * VIDA_PASO, 1,
+        lienzo_rectangulo(ANCHO - VIDA_TAM - i * VIDA_PASO, 5,
                           VIDA_TAM, VIDA_TAM);
 
+    lienzo_color(COLOR_GRIS);
     for (int x = 0; x < ANCHO; x++) lienzo_punto(x, MARCADOR_ALTO, 1);
 }
 
 // Campo de juego: ladrillos vivos, paleta y pelota.
 static void dibujar_campo(const Juego *j) {
-    for (int fila = 0; fila < LADRILLO_FILAS; fila++)
+    for (int fila = 0; fila < LADRILLO_FILAS; fila++) {
+        lienzo_color(COLOR_FILA[fila]);
         for (int col = 0; col < LADRILLO_COLUMNAS; col++)
             if (j->ladrillos[fila][col])
                 lienzo_rectangulo(
                     col * LADRILLO_ANCHO,
                     LADRILLO_Y + fila * (LADRILLO_ALTO + LADRILLO_SEPARACION),
-                    LADRILLO_ANCHO - 1,      // el -1 deja el hueco vertical
+                    LADRILLO_ANCHO - 2,     // deja el hueco horizontal
                     LADRILLO_ALTO);
+    }
 
+    // Paleta con un filo mas claro arriba: nada de bitmap todavia, pero ya
+    // no es un bloque plano.
+    lienzo_color(COLOR_CIAN);
     lienzo_rectangulo(j->paleta_x, PALETA_Y, PALETA_ANCHO, PALETA_ALTO);
-    lienzo_rectangulo(j->pelota_x / 8, j->pelota_y / 8,
-                      PELOTA_TAM, PELOTA_TAM);   // de subpixeles a pixeles
+    lienzo_color(COLOR_BLANCO);
+    lienzo_rectangulo(j->paleta_x, PALETA_Y, PALETA_ANCHO, 2);
+
+    lienzo_sprite(j->pelota_x / 8, j->pelota_y / 8,
+                  SPRITE_PELOTA_LADO, SPRITE_PELOTA_LADO, SPRITE_PELOTA);
 }
 
 // Cartel sobre la partida: hace hueco borrando una franja y la enmarca con
 // dos lineas, para que el texto se lea aunque haya ladrillos detras.
 static void dibujar_cartel(int y, const char *texto) {
-    int alto = FUENTE_ALTO + 6;
-    lienzo_borrar_rectangulo(0, y - 3, ANCHO, alto);
+    int escala = 2;
+    int alto = FUENTE_ALTO * escala + 12;
+    lienzo_borrar_rectangulo(0, y - 6, ANCHO, alto);
+    lienzo_color(COLOR_BLANCO);
     for (int x = 0; x < ANCHO; x++) {
-        lienzo_punto(x, y - 3, 1);
-        lienzo_punto(x, y - 3 + alto - 1, 1);
+        lienzo_punto(x, y - 6, 1);
+        lienzo_punto(x, y - 6 + alto - 1, 1);
     }
-    fuente_texto_centrado(y, texto);
+    fuente_texto_grande_centrado(y, texto, escala);
 }
 
 // El numero de la cuenta atras, grande y en el centro, con el campo de juego
@@ -73,26 +95,33 @@ static void dibujar_cuenta(int numero) {
     int mx = x - CUENTA_MARGEN, my = y - CUENTA_MARGEN;
     int mw = ancho + CUENTA_MARGEN * 2, mh = alto + CUENTA_MARGEN * 2;
     lienzo_borrar_rectangulo(mx, my, mw, mh);
-    lienzo_rectangulo(mx, my, mw, 1);              // borde superior
-    lienzo_rectangulo(mx, my + mh - 1, mw, 1);     // borde inferior
-    lienzo_rectangulo(mx, my, 1, mh);              // borde izquierdo
-    lienzo_rectangulo(mx + mw - 1, my, 1, mh);     // borde derecho
+    lienzo_color(COLOR_AMARILLO);
+    lienzo_rectangulo(mx, my, mw, 2);              // borde superior
+    lienzo_rectangulo(mx, my + mh - 2, mw, 2);     // borde inferior
+    lienzo_rectangulo(mx, my, 2, mh);              // borde izquierdo
+    lienzo_rectangulo(mx + mw - 2, my, 2, mh);     // borde derecho
 
+    lienzo_color(COLOR_BLANCO);
     fuente_caracter_grande(x, y, (char)('0' + numero), CUENTA_ESCALA);
 }
 
 static void dibujar_titulo(void) {
-    fuente_texto_centrado(8, "BREAKOUT");
-    fuente_texto_centrado(18, "RP2040");
-    fuente_texto_centrado(28, "ERICK RASHON");
+    lienzo_color(COLOR_ROJO);
+    fuente_texto_grande_centrado(40, "BREAKOUT", 4);
+    lienzo_color(COLOR_CIAN);
+    fuente_texto_grande_centrado(80, "RP2040", 3);
+    lienzo_color(COLOR_BLANCO);
+    fuente_texto_grande_centrado(115, "ERICK RASHON", 2);
 }
 
 static void dibujar_final(const Juego *j) {
-    fuente_texto_centrado(14, j->estado == JUEGO_GANADO ? "GANASTE"
-                                                        : "GAME OVER");
+    lienzo_color(j->estado == JUEGO_GANADO ? COLOR_VERDE : COLOR_ROJO);
+    fuente_texto_grande_centrado(90, j->estado == JUEGO_GANADO ? "GANASTE"
+                                                               : "GAME OVER", 3);
     char texto[] = "SCORE 000";
     formatear_puntos(texto + 6, j->puntos);
-    fuente_texto_centrado(30, texto);
+    lienzo_color(COLOR_BLANCO);
+    fuente_texto_grande_centrado(140, texto, 2);
 }
 
 void render_dibujar(const Juego *j) {
@@ -119,13 +148,15 @@ void render_dibujar(const Juego *j) {
 
         case JUEGO_MENU:
             dibujar_titulo();
-            fuente_texto_centrado(52, "PULSA SW");
+            lienzo_color(COLOR_AMARILLO);
+            fuente_texto_grande_centrado(230, "PULSA SW", 2);
             break;
 
         case JUEGO_PERDIDO:
         case JUEGO_GANADO:
             dibujar_final(j);
-            fuente_texto_centrado(52, "PULSA SW");
+            lienzo_color(COLOR_AMARILLO);
+            fuente_texto_grande_centrado(230, "PULSA SW", 2);
             break;
     }
 }

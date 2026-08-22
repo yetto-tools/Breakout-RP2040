@@ -73,3 +73,16 @@ void fuente_texto_centrado(int y, const char *texto) {
     int ancho_px = largo * FUENTE_AVANCE - 1;
     fuente_texto((ANCHO - ancho_px) / 2, y, texto);
 }
+
+void fuente_texto_grande(int x, int y, const char *texto, int escala) {
+    while (*texto) {
+        fuente_caracter_grande(x, y, *texto++, escala);
+        x += FUENTE_AVANCE * escala;
+    }
+}
+
+void fuente_texto_grande_centrado(int y, const char *texto, int escala) {
+    int largo = (int)strlen(texto);
+    int ancho_px = (largo * FUENTE_AVANCE - 1) * escala;
+    fuente_texto_grande((ANCHO - ancho_px) / 2, y, texto, escala);
+}

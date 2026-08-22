@@ -40,6 +40,8 @@ add_executable(Breakout-RP2040
     Breakout-RP2040.c
     src/lienzo.c
     src/fuente.c
+    src/sprites.c
+    src/st7789.c
     src/pantalla.c
     src/entrada.c
     src/juego.c
@@ -58,7 +60,7 @@ pico_enable_stdio_usb(Breakout-RP2040 1)
 # Add the standard library to the build
 target_link_libraries(Breakout-RP2040
     pico_stdlib
-    hardware_i2c
+    hardware_spi
     hardware_adc
     hardware_pwm
 )

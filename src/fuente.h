@@ -23,4 +23,10 @@ void fuente_texto(int x, int y, const char *texto);
 // Igual, pero calculando la x para que quede centrado en el ancho del panel.
 void fuente_texto_centrado(int y, const char *texto);
 
+// Version ampliada de fuente_texto: cada caracter se dibuja con fuente_caracter_grande.
+void fuente_texto_grande(int x, int y, const char *texto, int escala);
+
+// Igual que fuente_texto_centrado, pero ampliada.
+void fuente_texto_grande_centrado(int y, const char *texto, int escala);
+
 #endif // FUENTE_H
