@@ -196,6 +196,10 @@ EventoAsteroides asteroides_actualizar(JuegoAsteroides *j, int eje_x,
         j->nave.vy += dir_y(j->nave.angulo) * IMPULSO / Q;
         limitar_velocidad(&j->nave.vx);
         limitar_velocidad(&j->nave.vy);
+    } else if (eje_y < -ZONA_MUERTA) {
+        // Hacia abajo actua como freno; no invierte de golpe la nave.
+        j->nave.vx = j->nave.vx * 7 / 8;
+        j->nave.vy = j->nave.vy * 7 / 8;
     }
     j->nave.vx = j->nave.vx * 255 / 256;
     j->nave.vy = j->nave.vy * 255 / 256;

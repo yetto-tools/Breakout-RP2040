@@ -114,8 +114,9 @@ static void dibujar_menu(void) {
     lienzo_color(COLOR_GRIS);
     fuente_texto_grande_centrado(145, "LADOS GIRA", 2);
     fuente_texto_grande_centrado(168, "ARRIBA AVANZA", 2);
+    fuente_texto_grande_centrado(190, "ABAJO FRENA", 2);
     lienzo_color(COLOR_AMARILLO);
-    fuente_texto_grande_centrado(225, "SW DISPARA", 2);
+    fuente_texto_grande_centrado(230, "SW DISPARA", 2);
 }
 
 void render_asteroides_dibujar(const JuegoAsteroides *j) {

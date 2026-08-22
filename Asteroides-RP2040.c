@@ -134,7 +134,7 @@ int main(void) {
             // El joystick esta girado fisicamente en este montaje: VRy es
             // izquierda/derecha (igual que la paleta de Breakout) y VRx es
             // arriba/abajo.
-            &juego, -entrada_eje_y(), entrada_eje_x(),
+            &juego, -entrada_eje_y(), -entrada_eje_x(),
             entrada_boton_activo());
         sonar_eventos(evento);
         render_asteroides_dibujar(&juego);

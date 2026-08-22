@@ -9,6 +9,7 @@ Version de Asteroids para Raspberry Pi Pico/RP2040, pantalla ST7789U3
 |---|---|
 | Izquierda / derecha | girar la nave |
 | Arriba | aplicar impulso |
+| Abajo | frenar |
 | SW | iniciar y disparar (se puede mantener pulsado) |
 
 Los objetos envuelven los cuatro limites del campo. Los asteroides grandes se
