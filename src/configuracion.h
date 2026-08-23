@@ -58,7 +58,13 @@
 //  centra ese buffer dentro del panel mas grande (ver src/pantalla.c).
 // ============================================================================
 #define ST7796S_SPI_PUERTO  SPI_PUERTO
-#define ST7796S_SPI_HZ      (40 * 1000 * 1000)
+// El ST7789 de arriba ya esta a 30 MHz "estable con cables de protoboard":
+// pantalla_volcar_region() (usada al caer cada pieza) manda muchas
+// transferencias SPI pequenas y frecuentes, y a 40 MHz se ven piezas que no
+// se borran o se borran tarde (bytes de CASET/RASET/RAMWR corruptos por la
+// calidad del cableado). 20 MHz es mas conservador; si sigue fallando, bajar
+// mas.
+#define ST7796S_SPI_HZ      (20 * 1000 * 1000)
 #define ST7796S_PIN_SCK     PIN_SCK
 #define ST7796S_PIN_MOSI    PIN_MOSI
 #define ST7796S_PIN_CS      PIN_CS
