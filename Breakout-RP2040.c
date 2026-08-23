@@ -66,8 +66,15 @@
 #include "sonido.h"
 #include "musica.h"
 
-#define MS_TICK_JUEGO       33    // ritmo fijo de la simulacion (~30 Hz), cercano
-                                  // al que salia "gratis" con el volcado SPI antiguo
+// Ritmo fijo de la simulacion: ~60 Hz. Con los rects sucios un frame tipico
+// tarda microsegundos en salir por SPI (ya no ~36 ms como con el volcado
+// completo de antes), asi que el nucleo 0 sobra de tiempo de sobra para
+// seguirle el paso a este ritmo sin esfuerzo. VELOCIDAD y PASO_PALETA
+// (juego.h/juego.c) se redujeron a la mitad junto con este numero para que
+// la pelota y la paleta se muevan a la misma velocidad REAL que antes
+// (px/segundo), solo que en pasos mas pequenos y frecuentes -mas fluido,
+// no mas rapido-.
+#define MS_TICK_JUEGO       16
 #define MS_PAUSA_VIDA      700    // tiempo para leer "VIDA MENOS"
 #define MS_MELODIA_VIDA    320    // lo que dura MELODIA_VIDA_PERDIDA
 #define MS_CUENTA          600    // cuanto se ve cada numero de la cuenta

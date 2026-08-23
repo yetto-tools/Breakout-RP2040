@@ -3,7 +3,11 @@
 #include "configuracion.h"    // solo por CAMPO_X/CAMPO_Y/CAMPO_ANCHO/CAMPO_ALTO
 
 #define ZONA_MUERTA   300     // el joystick nunca reposa exacto en el centro
-#define PASO_PALETA   12      // pixeles por frame al fondo del recorrido
+// La mitad que antes (12), en la misma proporcion que VELOCIDAD: es
+// "pixeles por TICK", y MS_TICK_JUEGO (Breakout-RP2040.c) corre al doble de
+// frecuencia que antes, asi que a la mitad se mantiene la misma velocidad
+// real (px/segundo) con el doble de resolucion temporal.
+#define PASO_PALETA   6        // pixeles por tick al fondo del recorrido
 
 static void poner_ladrillos(Juego *j) {
     for (int fila = 0; fila < LADRILLO_FILAS; fila++)
@@ -102,11 +106,13 @@ static int rebotar_en_paleta(Juego *j) {
     j->velocidad_y = -VELOCIDAD;
 
     int desvio = (px + PELOTA_TAM / 2) - (j->paleta_x + PALETA_ANCHO / 2);
-    j->velocidad_x = desvio * 20 / (PALETA_ANCHO / 2);
+    j->velocidad_x = desvio * 10 / (PALETA_ANCHO / 2);
     // Un rebote totalmente vertical dejaria la pelota rebotando eternamente
     // en la misma columna, asi que se le fuerza un minimo horizontal.
-    if (j->velocidad_x > -8 && j->velocidad_x < 8)
-        j->velocidad_x = (j->velocidad_x < 0) ? -8 : 8;
+    // (10 y 4 son la mitad de los de antes -20 y 8-, en la misma proporcion
+    // que VELOCIDAD: ver la nota de MS_TICK_JUEGO en Breakout-RP2040.c)
+    if (j->velocidad_x > -4 && j->velocidad_x < 4)
+        j->velocidad_x = (j->velocidad_x < 0) ? -4 : 4;
 
     return 1;
 }

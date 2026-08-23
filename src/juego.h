@@ -40,7 +40,12 @@
 
 // --- Campo ---
 #define MURO_SUPERIOR       (CAMPO_Y + 22)   // justo debajo de la barra del marcador
-#define VELOCIDAD           32      // 32 subpixeles = 4 pixeles por frame
+// 16 subpixeles = 2 pixeles por TICK. Es la mitad que antes (32/4px) porque
+// MS_TICK_JUEGO (Breakout-RP2040.c) ahora corre al doble de frecuencia
+// (~60 Hz en vez de ~30 Hz): a la mitad de subpixeles/tick, la pelota se
+// mueve a la MISMA velocidad real (px/segundo) pero con el doble de pasos
+// intermedios, o sea, se ve mas fluida sin ser mas rapida ni mas dificil.
+#define VELOCIDAD           16
 #define VIDAS_INICIALES     3
 #define PUNTOS_POR_LADRILLO 10
 

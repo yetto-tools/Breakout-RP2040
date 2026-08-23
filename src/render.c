@@ -5,6 +5,8 @@
 #include "configuracion.h"
 
 #define MARCADOR_ALTO   20   // franja superior reservada al marcador
+#define GROSOR_MARCO    2    // grosor de la franja de color en el borde del lienzo
+#define COLOR_MARCO     COLOR_AZUL
 #define VIDA_TAM        10   // lado del corazon que representa una vida (SPRITE_VIDA_LADO)
 #define VIDA_PASO       16   // separacion entre corazones
 #define CARTEL_Y        150  // altura de los avisos sobre la partida
@@ -25,6 +27,20 @@ static void formatear_puntos(char *destino, int puntos) {
     destino[0] = (char)('0' + (puntos / 100) % 10);
     destino[1] = (char)('0' + (puntos / 10)  % 10);
     destino[2] = (char)('0' + puntos % 10);
+}
+
+// Marco de color pegado al borde EXTERIOR del lienzo entero (fuera del
+// margen general de CAMPO_*, ver configuracion.h): entre este marco y el
+// campo de juego queda una franja negra, como el paspartu de un cuadro. Es
+// estatico -no depende de nada del estado-, asi que solo se dibuja en los
+// redibujados completos (render_dibujar / render_iniciar_partida /
+// render_vida_perdida), nunca en el render incremental de cada frame.
+static void dibujar_marco(void) {
+    lienzo_color(COLOR_MARCO);
+    lienzo_rectangulo(0, 0, ANCHO, GROSOR_MARCO);                     // arriba
+    lienzo_rectangulo(0, ALTO - GROSOR_MARCO, ANCHO, GROSOR_MARCO);   // abajo
+    lienzo_rectangulo(0, 0, GROSOR_MARCO, ALTO);                      // izquierda
+    lienzo_rectangulo(ANCHO - GROSOR_MARCO, 0, GROSOR_MARCO, ALTO);   // derecha
 }
 
 // Franja superior: puntos a la izquierda, vidas a la derecha, linea divisoria.
@@ -128,6 +144,7 @@ static void dibujar_final(const Juego *j) {
 
 void render_dibujar(const Juego *j) {
     lienzo_limpiar();
+    dibujar_marco();
 
     switch (j->estado) {
         case JUEGO_JUGANDO:
@@ -165,6 +182,7 @@ void render_dibujar(const Juego *j) {
 
 void render_vida_perdida(const Juego *j) {
     lienzo_limpiar();
+    dibujar_marco();
     dibujar_marcador(j);
     dibujar_campo(j);
     dibujar_cartel(CARTEL_Y, "VIDA MENOS");
@@ -189,6 +207,7 @@ static void agregar_rect(RectSucio *rects, int *n, int x, int y, int ancho, int 
 
 void render_iniciar_partida(const Juego *j) {
     lienzo_limpiar();
+    dibujar_marco();
     dibujar_marcador(j);
     dibujar_campo(j);
     anterior = *j;
