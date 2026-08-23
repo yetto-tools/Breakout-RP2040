@@ -48,4 +48,41 @@
 #define CAMPO_X_MAX     (ANCHO - MARGEN_SEGURO_X)
 #define CAMPO_ANCHO     (CAMPO_X_MAX - CAMPO_X_MIN)
 
+// ============================================================================
+//  Pantalla TFT 4.0" 480x320 (ST7796S) - modulo alterno, ver CONTEXT.md.
+//
+//  En el diseno final cada panel deberia tener su propio CS/DC/RST/BL,
+//  compartiendo solo SCK/MOSI, tal como exige tener varios dispositivos en
+//  el mismo bus. Por ahora, en el banco de pruebas, se reutilizan los 6
+//  cables del ST7789 (ver bloque de pines mas abajo) porque solo hay un
+//  panel fisico conectado. Este bloque solo define pines y geometria; el
+//  driver de acceso esta en st7796s.c/.h y todavia NO esta enganchado a
+//  pantalla.c/lienzo.c del juego.
+//
+//  IMPORTANTE - presupuesto de RAM: 480x320 RGB565 = 307200 bytes, mas que
+//  los ~264 KB de SRAM totales del RP2040. El framebuffer estatico de
+//  lienzo.c (dimensionado con ANCHO/ALTO) NO puede crecer a este tamano; para
+//  usar este panel en el juego hace falta actualizar por bandas parciales
+//  (como ya hace pantalla_volcar_banda), nunca un buffer completo de 480x320.
+//
+//  CABLEADO ACTUAL DE BANCO (temporal): en la mesa de pruebas solo hay un
+//  panel conectado a la vez y se reutilizan los 6 cables del ST7789 (mismo
+//  CS/DC/RST/BL, no solo SCK/MOSI). Por eso estas macros son alias directos
+//  de las del ST7789. Cuando se cablee un segundo panel de verdad en
+//  paralelo, cambiar SOLO estas cuatro lineas a pines GPIO libres propios
+//  (por ejemplo CS=13, DC=14, RST=12, BL=11) sin tocar nada mas.
+// ============================================================================
+#define ST7796S_SPI_PUERTO  SPI_PUERTO           // mismo bus spi0 que el ST7789
+#define ST7796S_SPI_HZ      (40 * 1000 * 1000)   // panel mas grande: empezar mas conservador
+#define ST7796S_PIN_SCK     PIN_SCK              // compartido
+#define ST7796S_PIN_MOSI    PIN_MOSI             // compartido
+#define ST7796S_PIN_CS      PIN_CS               // TEMPORAL: mismo cable que el ST7789
+#define ST7796S_PIN_DC      PIN_DC               // TEMPORAL: mismo cable que el ST7789
+#define ST7796S_PIN_RST     PIN_RST              // TEMPORAL: mismo cable que el ST7789
+#define ST7796S_PIN_BL      PIN_BL               // TEMPORAL: mismo cable que el ST7789
+
+// --- Geometria del panel TFT (ST7796S, 480x320 RGB565, orientacion paisaje) ---
+#define ANCHO_ST7796S       480
+#define ALTO_ST7796S        320
+
 #endif // CONFIGURACION_H

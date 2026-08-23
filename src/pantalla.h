@@ -8,9 +8,17 @@
 #define PANTALLA_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
 // Configura el bus SPI y envia la secuencia de arranque del ST7789.
 void pantalla_iniciar(void);
+
+// Dibuja (mostrar=true) o borra (mostrar=false) un marco delgado alrededor
+// del lienzo de 240x280, en el margen negro del panel fisico. Solo se nota
+// en un panel mas grande que el lienzo (como el ST7796S centrado); util
+// para ver el limite del campo mientras se juega sin dejarlo puesto en las
+// pantallas de menu/cuenta/fin de partida.
+void pantalla_dibujar_borde(bool mostrar);
 
 // Envia los LIENZO_PIXELES pixeles del buffer al display en una sola transferencia.
 void pantalla_volcar(const uint16_t *buffer);

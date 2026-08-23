@@ -166,9 +166,19 @@ static void sonar_estado(EstadoJuego estado) {
     }
 }
 
+// El marco del campo (ver pantalla_dibujar_borde) solo tiene sentido con la
+// partida en pantalla: jugando o pausada a media partida. En menu, cuenta
+// atras, derrota o victoria se apaga.
+static bool es_modo_juego(EstadoJuego estado) {
+    return estado == JUEGO_JUGANDO || estado == JUEGO_PAUSADO;
+}
+
 int main(void) {
     stdio_init_all();
 
+    // pantalla_iniciar() habla ahora con el ST7796S 480x320 (unico panel
+    // fisico conectado) y centra el lienzo de 240x280 dentro de el; ver
+    // src/pantalla.c.
     pantalla_iniciar();
     entrada_iniciar();
     sonido_iniciar();
@@ -201,9 +211,11 @@ int main(void) {
                                // debe contar ademas como "empezar partida"
         }
 
-        // --- Musica al cambiar de pantalla, una sola vez ---
+        // --- Musica y marco del campo al cambiar de pantalla, una sola vez ---
         if (juego.estado != estado_anterior) {
             sonar_estado(juego.estado);
+            if (es_modo_juego(juego.estado) != es_modo_juego(estado_anterior))
+                pantalla_dibujar_borde(es_modo_juego(juego.estado));
             estado_anterior = juego.estado;
         }
 

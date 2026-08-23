@@ -43,6 +43,12 @@ add_executable(Breakout-RP2040
     src/sprites.c
     src/st7789.c
     src/pantalla.c
+    src/st7796s.c
+    src/pantalla_st7796s.c
+    src/bandas_sucias.c
+    src/lienzo_st7796s.c
+    src/fuente_st7796s.c
+    src/fondo_st7796s.c
     src/entrada.c
     src/juego.c
     src/render.c
