@@ -1,34 +1,42 @@
 #include "pantalla.h"
-#include "st7789.h"
+#include "st7796s.h"
 #include "configuracion.h"
 #include <string.h>
 
+// El panel fisico conectado hoy es el ST7796S 4.0" 480x320 (ver
+// configuracion.h): no hay un ST7789 240x280 aparte. El juego sigue
+// diseñado para el lienzo de 240x280 (ANCHO/ALTO) sin cambios -- lo unico
+// que cambia aqui es el chip destino y que el buffer se centra dentro del
+// panel mas grande, con borde negro alrededor (ya lo deja negro el fill de
+// pantalla_iniciar).
+#define OFFSET_X ((ANCHO_ST7796S - ANCHO) / 2)
+#define OFFSET_Y ((ALTO_ST7796S - ALTO) / 2)
+
 #define REGION_PIXELES (48 * 48)
 
-static ST7789 display;
+static ST7796S display;
 
 void pantalla_iniciar(void) {
-    ST7789_Config config = {
-        .spi_port = SPI_PUERTO,
-        .pin_sck  = PIN_SCK,
-        .pin_mosi = PIN_MOSI,
-        .pin_cs   = PIN_CS,
-        .pin_dc   = PIN_DC,
-        .pin_rst  = PIN_RST,
-        .pin_bl   = PIN_BL,
-        .baudrate = SPI_HZ,
+    ST7796S_Config config = {
+        .spi_port = ST7796S_SPI_PUERTO,
+        .pin_sck  = ST7796S_PIN_SCK,
+        .pin_mosi = ST7796S_PIN_MOSI,
+        .pin_cs   = ST7796S_PIN_CS,
+        .pin_dc   = ST7796S_PIN_DC,
+        .pin_rst  = ST7796S_PIN_RST,
+        .pin_bl   = ST7796S_PIN_BL,
+        .baudrate = ST7796S_SPI_HZ,
     };
-    st7789_init(&display, config);
-    display.dma_ok = PANTALLA_USAR_DMA;
-    st7789_fill(&display, ANCHO, ALTO, 0x0000);   // negro antes de la primera partida
+    st7796s_init(&display, config);
+    st7796s_fill(&display, ANCHO_ST7796S, ALTO_ST7796S, 0x0000);  // todo el panel en negro
 }
 
 void pantalla_color(uint16_t color) {
-    st7789_fill(&display, ANCHO, ALTO, color);
+    st7796s_rellenar_rectangulo(&display, OFFSET_X, OFFSET_Y, ANCHO, ALTO, color);
 }
 
 void pantalla_volcar(const uint16_t *buffer) {
-    st7789_dibujar_buffer(&display, 0, 0, ANCHO, ALTO, buffer);
+    st7796s_dibujar_buffer(&display, OFFSET_X, OFFSET_Y, ANCHO, ALTO, buffer);
 }
 
 void pantalla_volcar_banda(const uint16_t *buffer, int y, int alto) {
@@ -39,8 +47,8 @@ void pantalla_volcar_banda(const uint16_t *buffer, int y, int alto) {
     if (y + alto > ALTO) alto = ALTO - y;
     if (alto <= 0) return;
 
-    st7789_dibujar_buffer(&display, 0, (uint16_t)y, ANCHO, (uint16_t)alto,
-                          buffer + y * ANCHO);
+    st7796s_dibujar_buffer(&display, OFFSET_X, (uint16_t)(OFFSET_Y + y),
+                            ANCHO, (uint16_t)alto, buffer + y * ANCHO);
 }
 
 void pantalla_volcar_region(const uint16_t *buffer, int x, int y,
@@ -60,8 +68,8 @@ void pantalla_volcar_region(const uint16_t *buffer, int x, int y,
             memcpy(region + j * ancho,
                    buffer + x + (y + fila + j) * ANCHO,
                    (size_t)ancho * sizeof(uint16_t));
-        st7789_dibujar_buffer(&display, (uint16_t)x, (uint16_t)(y + fila),
-                              (uint16_t)ancho, (uint16_t)filas, region);
+        st7796s_dibujar_buffer(&display, (uint16_t)(OFFSET_X + x), (uint16_t)(OFFSET_Y + y + fila),
+                                (uint16_t)ancho, (uint16_t)filas, region);
         fila += filas;
     }
 }

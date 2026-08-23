@@ -49,4 +49,24 @@
 #define CAMPO_X_MAX     (ANCHO - MARGEN_SEGURO_X)
 #define CAMPO_ANCHO     (CAMPO_X_MAX - CAMPO_X_MIN)
 
+// ============================================================================
+//  Pantalla TFT 4.0" 480x320 (ST7796S) - panel fisico real conectado.
+//
+//  En el banco de pruebas solo hay un panel a la vez y se reutilizan los 6
+//  cables del ST7789 (mismo CS/DC/RST/BL, no solo SCK/MOSI). El juego sigue
+//  diseñado para el lienzo de 240x280 (ANCHO/ALTO) sin cambios: pantalla.c
+//  centra ese buffer dentro del panel mas grande (ver src/pantalla.c).
+// ============================================================================
+#define ST7796S_SPI_PUERTO  SPI_PUERTO
+#define ST7796S_SPI_HZ      (40 * 1000 * 1000)
+#define ST7796S_PIN_SCK     PIN_SCK
+#define ST7796S_PIN_MOSI    PIN_MOSI
+#define ST7796S_PIN_CS      PIN_CS
+#define ST7796S_PIN_DC      PIN_DC
+#define ST7796S_PIN_RST     PIN_RST
+#define ST7796S_PIN_BL      PIN_BL
+
+#define ANCHO_ST7796S       480
+#define ALTO_ST7796S        320
+
 #endif // CONFIGURACION_H

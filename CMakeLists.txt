@@ -41,7 +41,7 @@ add_executable(Tetris-RP2040
     src/lienzo.c
     src/fuente.c
     src/sprites.c
-    src/st7789.c
+    src/st7796s.c
     src/pantalla.c
     src/entrada.c
     src/tetris.c
