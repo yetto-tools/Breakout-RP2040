@@ -1,16 +1,17 @@
 // ============================================================================
-//  sonido.h - Buzzer pasivo por PWM. Es un adaptador de hardware, igual que
+//  sonido.h - Buzzer pasivo, la onda cuadrada la genera una maquina de
+//  estados de PIO (ver sonido.pio). Es un adaptador de hardware, igual que
 //  pantalla.c o entrada.c: el unico modulo que sabe que existe un altavoz.
 //
 //  IMPORTANTE - buzzer PASIVO, no activo:
 //    Un buzzer ACTIVO lleva un oscilador dentro: le das corriente y pita
 //    siempre en el mismo tono. No sirve para hacer musica.
 //    Un buzzer PASIVO no tiene oscilador: suena a la frecuencia con la que tu
-//    le muevas el pin. Por eso podemos tocar notas, y por eso usamos PWM.
+//    le muevas el pin. Por eso podemos tocar notas.
 //
-//  Los efectos NO bloquean: sonido_tono() arranca la nota y vuelve enseguida,
-//  para no frenar el bucle del juego. Quien lo use debe llamar a
-//  sonido_actualizar() en cada vuelta para que la nota se calle a su hora.
+//  Los efectos NO bloquean: sonido_tono() arranca la nota y vuelve enseguida.
+//  Quien la apaga a su hora es una alarma de hardware (interrupcion), no hay
+//  que sondear nada cada vuelta del bucle principal.
 // ============================================================================
 #ifndef SONIDO_H
 #define SONIDO_H
@@ -23,16 +24,13 @@ typedef struct {
     uint16_t ms;
 } Nota;
 
-// Configura el PWM del pin del buzzer.
+// Arranca la maquina de estados de PIO que mueve el pin del buzzer.
 void sonido_iniciar(void);
 
 // Arranca una nota y vuelve inmediatamente (no bloquea).
 void sonido_tono(unsigned hz, unsigned ms);
 
-// Apaga la nota si ya se le acabo el tiempo. Llamar una vez por frame.
-void sonido_actualizar(void);
-
-// Corta el sonido ahora mismo.
+// Corta el sonido ahora mismo (y cancela la alarma pendiente, si la hay).
 void sonido_silencio(void);
 
 // Toca una melodia entera. Esta SI bloquea, asi que solo se usa en las

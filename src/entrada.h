@@ -17,7 +17,9 @@ int entrada_eje_x(void);    // VRx, negativo hacia la izquierda
 int entrada_eje_y(void);    // VRy, el sentido depende del modulo
 
 // true solo en el FLANCO de pulsacion, no mientras se mantiene apretado.
-// Asi un pulsado largo no cuenta como muchas pulsaciones seguidas.
+// Asi un pulsado largo no cuenta como muchas pulsaciones seguidas. Por
+// dentro lo detecta una interrupcion de GPIO (con rebote filtrado), no un
+// sondeo por nivel: esta funcion solo consulta la bandera que deja la IRQ.
 bool entrada_boton_pulsado(void);
 
 #endif // ENTRADA_H

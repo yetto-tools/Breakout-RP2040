@@ -167,3 +167,88 @@ void render_vida_perdida(const Juego *j) {
     dibujar_campo(j);
     dibujar_cartel(CARTEL_Y, "VIDA MENOS");
 }
+
+// --- Render incremental: solo para JUEGO_JUGANDO ---------------------------
+//
+// dibujar_campo()/dibujar_marcador() redibujan TODO cada vez (ladrillos vivos
+// incluidos, aunque no se hayan tocado). Aqui en cambio se compara contra
+// 'anterior' -la ultima Juego que se envio a la pantalla- y solo se toca lo
+// que de verdad cambio: eso es lo que luego se manda por DMA en rects_sucios.
+static Juego anterior;
+
+static void agregar_rect(RectSucio *rects, int *n, int x, int y, int ancho, int alto) {
+    if (*n >= RECTS_SUCIOS_MAX) return;   // no deberia pasar nunca (ver el limite)
+    rects[*n].x = (uint16_t)x;
+    rects[*n].y = (uint16_t)y;
+    rects[*n].ancho = (uint16_t)ancho;
+    rects[*n].alto = (uint16_t)alto;
+    (*n)++;
+}
+
+void render_iniciar_partida(const Juego *j) {
+    lienzo_limpiar();
+    dibujar_marcador(j);
+    dibujar_campo(j);
+    anterior = *j;
+}
+
+int render_dibujar_incremental(const Juego *j, RectSucio *rects) {
+    int n = 0;
+
+    // --- Marcador: solo si cambiaron los puntos o las vidas ---
+    // La linea divisoria (fila MARCADOR_ALTO) no entra en el borrado ni en el
+    // rect que se envia: nunca cambia, asi que no hace falta ni redibujarla
+    // ni reenviarla.
+    if (j->puntos != anterior.puntos || j->vidas != anterior.vidas) {
+        lienzo_borrar_rectangulo(0, 0, ANCHO, MARCADOR_ALTO);
+        dibujar_marcador(j);
+        agregar_rect(rects, &n, 0, 0, ANCHO, MARCADOR_ALTO);
+    }
+
+    // --- Ladrillos rotos en este paso (como mucho 2: uno por eje) ---
+    for (int fila = 0; fila < LADRILLO_FILAS; fila++) {
+        for (int col = 0; col < LADRILLO_COLUMNAS; col++) {
+            if (anterior.ladrillos[fila][col] && !j->ladrillos[fila][col]) {
+                int x = col * LADRILLO_ANCHO;
+                int y = LADRILLO_Y + fila * (LADRILLO_ALTO + LADRILLO_SEPARACION);
+                lienzo_borrar_rectangulo(x, y, LADRILLO_ANCHO - 2, LADRILLO_ALTO);
+                agregar_rect(rects, &n, x, y, LADRILLO_ANCHO - 2, LADRILLO_ALTO);
+            }
+        }
+    }
+
+    // --- Paleta: solo si se movio ---
+    if (j->paleta_x != anterior.paleta_x) {
+        int x0 = j->paleta_x < anterior.paleta_x ? j->paleta_x : anterior.paleta_x;
+        int x1 = j->paleta_x > anterior.paleta_x ? j->paleta_x : anterior.paleta_x;
+        x1 += PALETA_ANCHO;
+
+        lienzo_borrar_rectangulo(x0, PALETA_Y, x1 - x0, PALETA_ALTO + 2);
+        lienzo_color(COLOR_CIAN);
+        lienzo_rectangulo(j->paleta_x, PALETA_Y, PALETA_ANCHO, PALETA_ALTO);
+        lienzo_color(COLOR_BLANCO);
+        lienzo_rectangulo(j->paleta_x, PALETA_Y, PALETA_ANCHO, 2);
+
+        agregar_rect(rects, &n, x0, PALETA_Y, x1 - x0, PALETA_ALTO + 2);
+    }
+
+    // --- Pelota: SIEMPRE se borra y se redibuja (practicamente siempre se
+    // mueve, y si no se hiciera asi un borrado de paleta o ladrillo que caiga
+    // encima de su posicion la dejaria borrada sin que nadie la repintase) ---
+    {
+        int ox = anterior.pelota_x / 8, oy = anterior.pelota_y / 8;
+        int nx = j->pelota_x / 8,       ny = j->pelota_y / 8;
+
+        int x0 = ox < nx ? ox : nx, y0 = oy < ny ? oy : ny;
+        int x1 = ox > nx ? ox : nx, y1 = oy > ny ? oy : ny;
+        x1 += PELOTA_TAM; y1 += PELOTA_TAM;
+
+        lienzo_borrar_rectangulo(x0, y0, x1 - x0, y1 - y0);
+        lienzo_sprite(nx, ny, SPRITE_PELOTA_LADO, SPRITE_PELOTA_LADO, SPRITE_PELOTA);
+
+        agregar_rect(rects, &n, x0, y0, x1 - x0, y1 - y0);
+    }
+
+    anterior = *j;
+    return n;
+}

@@ -1,0 +1,26 @@
+; ============================================================================
+;  sonido.pio - Onda cuadrada para el buzzer pasivo, generada por PIO en vez
+;  de por PWM. La frecuencia depende solo del divisor de reloj de la maquina
+;  de estados (lo fija sonido.c, igual que antes fijaba el divisor del PWM);
+;  el ciclo de trabajo queda FIJO en el programa: 4 ciclos arriba y 28 abajo,
+;  periodo de 32 ciclos -> 4/32 = 12.5 % de duty, el mismo volumen que la
+;  version PWM (VOLUMEN = (WRAP+1)/8) para no ensordecer el aula.
+; ============================================================================
+
+.program squarewave
+
+    set pins, 1 [3]     ; pin arriba: 1 instruccion + 3 de retardo = 4 ciclos
+    set pins, 0 [27]    ; pin abajo:  1 instruccion + 27 de retardo = 28 ciclos
+
+% c-sdk {
+// Deja el pin bajo, la maquina de estados parada y lista para que sonido.c
+// fije el divisor de reloj de cada nota antes de arrancarla.
+static inline void squarewave_program_init(PIO pio, uint sm, uint offset, uint pin) {
+    pio_gpio_init(pio, pin);
+    pio_sm_set_consecutive_pindirs(pio, sm, pin, 1, true);
+
+    pio_sm_config c = squarewave_program_get_default_config(offset);
+    sm_config_set_set_pins(&c, pin, 1);
+    pio_sm_init(pio, sm, offset, &c);
+}
+%}

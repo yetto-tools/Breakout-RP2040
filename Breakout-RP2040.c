@@ -2,44 +2,62 @@
 //  BREAKOUT - RP2040 + TFT ST7789U3 240x280 RGB565 (SPI) + joystick analogico
 //  C puro, Pico SDK 2.3.0
 //
-//  Este archivo es la RAIZ DE COMPOSICION: enciende el hardware y ejecuta el
-//  bucle principal. No contiene reglas del juego ni codigo de dibujo; solo
-//  coordina los modulos. Deberia caber entero en una pantalla.
+//  Este archivo es la RAIZ DE COMPOSICION: enciende el hardware y reparte el
+//  trabajo entre los DOS nucleos del RP2040. No contiene reglas del juego ni
+//  codigo de dibujo; solo coordina los modulos.
 //
 //  MAPA DE MODULOS (de abajo hacia arriba)
 //
 //    src/configuracion.h  pines y medidas del hardware
-//    src/st7789.*         driver generico del controlador ST7789 (SPI)
+//    src/st7789.*         driver generico del controlador ST7789 (SPI + DMA)
 //    src/lienzo.*         framebuffer RGB565 en RAM + pixeles y rectangulos
 //    src/fuente.*         fuente 5x7, escribe texto en el lienzo
 //    src/sprites.*        bitmaps RGB565 dibujados a mano (pelota)
-//    src/pantalla.*       adaptador: vuelca el lienzo al ST7789 por SPI
-//    src/entrada.*        joystick: eje X por ADC y boton por GPIO
+//    src/pantalla.*       adaptador: vuelca el lienzo (entero o por rects) al ST7789
+//    src/entrada.*        joystick: eje X por ADC, boton por GPIO+IRQ
 //    src/juego.*          las reglas. NO incluye nada del Pico SDK
-//    src/render.*         convierte el estado del juego en pixeles
-//    src/sonido.*         buzzer pasivo por PWM
+//    src/render.*         convierte el estado del juego en pixeles (completo o incremental)
+//    src/sonido.*         buzzer pasivo, onda cuadrada generada por PIO
 //    src/musica.*         notas y melodias. Son datos: tampoco usa el SDK
 //
-//  La dependencia va siempre en una direccion: main -> render -> juego, y
-//  juego no conoce a nadie. El hardware esta confinado en pantalla.c,
-//  entrada.c y este archivo.
+//  REPARTO ENTRE NUCLEOS
 //
-//  Al empezar una partida hay una cuenta de 1 a 3 (estado JUEGO_CUENTA).
+//    NUCLEO 1 (nucleo1_entrada): entrada + juego + sonido. Lee el joystick y
+//    el boton, avanza la maquina de estados y la simulacion a un RITMO FIJO
+//    (MS_TICK_JUEGO), y decide que suena. Nunca toca el lienzo ni la
+//    pantalla. Es el UNICO nucleo que llama a entrada_* y sonido_*.
+//
+//    NUCLEO 0 (main): pantalla + render. Espera una senal del nucleo 1 por la
+//    FIFO entre nucleos, copia el estado del juego (protegido por una
+//    seccion critica) y lo dibuja: completo para las pantallas que no son
+//    criticas en fps (menu/cuenta/pausa/fin), o SOLO LO QUE CAMBIO -por
+//    rectangulos, via DMA- durante la partida. Es el UNICO nucleo que llama
+//    a pantalla_* y render_*.
+//
+//    El struct Juego compartido vive aqui (g_juego) y se protege con
+//    critical_section_t: es pequeno (un centenar de bytes), asi que cada
+//    lado simplemente copia el que necesita en vez de andar con locks finos.
+//
+//  POR QUE UN RITMO FIJO EN EL NUCLEO 1
+//
+//    Antes, un "paso" de la simulacion ocurria una vez por frame ENVIADO, y
+//    el frame tardaba ~36 ms en salir por SPI: eso fijaba sin querer la
+//    velocidad de la pelota. Ahora que el nucleo 0 puede mandar un frame
+//    incremental en microsegundos, si el nucleo 1 simulara "tan rapido como
+//    pueda" la pelota volaria. MS_TICK_JUEGO fija el ritmo de juego aparte
+//    del ritmo de pantalla, muy cerca del de antes para no cambiar la
+//    dificultad.
 //
 //  CONTROLES
-//    joystick eje Y  mueve la paleta (ver main: se elige el eje ahi)
+//    joystick eje Y  mueve la paleta (ver nucleo1_entrada: se elige el eje ahi)
 //    boton SW        empieza la partida / pausa y reanuda
-//
-//  UN FRAME
-//    1. leer el joystick            (entrada)
-//    2. avanzar la simulacion       (juego)
-//    3. pintar el estado en RAM     (render -> lienzo)
-//    4. volcar el lienzo al TFT     (pantalla)
 //
 //  CONEXIONES: ver src/configuracion.h
 // ============================================================================
 
 #include "pico/stdlib.h"
+#include "pico/multicore.h"
+#include "pico/critical_section.h"
 #include "juego.h"
 #include "render.h"
 #include "lienzo.h"
@@ -48,11 +66,34 @@
 #include "sonido.h"
 #include "musica.h"
 
-#define MS_MENU             30    // menu y pausa no necesitan ir rapido
-#define MS_FRAME             0    // el volcado SPI del frame ya cuesta ~36 ms a 30 MHz
+#define MS_TICK_JUEGO       33    // ritmo fijo de la simulacion (~30 Hz), cercano
+                                  // al que salia "gratis" con el volcado SPI antiguo
 #define MS_PAUSA_VIDA      700    // tiempo para leer "VIDA MENOS"
 #define MS_MELODIA_VIDA    320    // lo que dura MELODIA_VIDA_PERDIDA
 #define MS_CUENTA          600    // cuanto se ve cada numero de la cuenta
+
+// Lo que manda el nucleo 1 al nucleo 0 por la FIFO entre nucleos.
+#define SENAL_NORMAL        0     // "el estado cambio, redibuja segun toque"
+#define SENAL_VIDA_PERDIDA  1     // "pinta YA el cartel de vida perdida"
+#define SENAL_REBASE        2     // "vuelve a JUGANDO limpio, redibuja TODO"
+                                  // aunque el estado siga siendo el mismo
+
+// --- Estado compartido -----------------------------------------------------
+// Solo el nucleo 1 lo escribe; el nucleo 0 solo lo lee (una copia entera,
+// bajo seccion critica, nunca campo a campo) para dibujar.
+static Juego g_juego;
+static critical_section_t g_cs_juego;
+
+static Juego copiar_juego(void) {
+    critical_section_enter_blocking(&g_cs_juego);
+    Juego copia = g_juego;
+    critical_section_exit(&g_cs_juego);
+    return copia;
+}
+
+// ============================================================================
+//  NUCLEO 1 - entrada, reglas del juego, sonido
+// ============================================================================
 
 // Traduce lo que ha pasado en el juego a lo que se oye. Vive aqui, en la
 // raiz de composicion, porque es el unico sitio que conoce a la vez las
@@ -76,86 +117,173 @@ static void sonar_estado(EstadoJuego estado) {
     }
 }
 
-int main(void) {
-    stdio_init_all();
-
-    pantalla_iniciar();
+static void nucleo1_entrada(void) {
     entrada_iniciar();
     sonido_iniciar();
-
-    lienzo_limpiar();
-    pantalla_volcar(lienzo_buffer());   // arranca con la pantalla en negro
-
-    Juego juego;
-    juego_iniciar(&juego);
-
     sonido_melodia(MELODIA_INICIO, MELODIA_INICIO_N);
 
-    EstadoJuego estado_anterior = juego.estado;
+    EstadoJuego estado_anterior = JUEGO_MENU;   // g_juego ya arranco en MENU
+    absolute_time_t siguiente_tick = get_absolute_time();
+
+    multicore_fifo_push_blocking(SENAL_NORMAL);   // pinta el menu la primera vez
 
     while (true) {
-        sonido_actualizar();      // calla la nota que ya cumplio su tiempo
-
         bool pulsado = entrada_boton_pulsado();
 
+        critical_section_enter_blocking(&g_cs_juego);
+        EstadoJuego estado = g_juego.estado;
+        critical_section_exit(&g_cs_juego);
+
         // --- Pausa: el mismo boton congela y reanuda la partida ---
-        if (pulsado && (juego.estado == JUEGO_JUGANDO ||
-                        juego.estado == JUEGO_PAUSADO)) {
-            juego_alternar_pausa(&juego);
+        if (pulsado && (estado == JUEGO_JUGANDO || estado == JUEGO_PAUSADO)) {
+            critical_section_enter_blocking(&g_cs_juego);
+            juego_alternar_pausa(&g_juego);
+            estado = g_juego.estado;
+            critical_section_exit(&g_cs_juego);
             pulsado = false;   // el flanco se consume aqui: esta pulsacion no
                                // debe contar ademas como "empezar partida"
         }
 
         // --- Musica al cambiar de pantalla, una sola vez ---
-        if (juego.estado != estado_anterior) {
-            sonar_estado(juego.estado);
-            estado_anterior = juego.estado;
+        bool cambio_estado = false;
+        if (estado != estado_anterior) {
+            sonar_estado(estado);
+            estado_anterior = estado;
+            cambio_estado = true;
+            if (estado == JUEGO_JUGANDO) siguiente_tick = get_absolute_time();
         }
 
         // --- Cuenta atras: 1, 2, 3 y a jugar ---
-        // Va antes del bloque de menu porque tiene su propio ritmo: cada
-        // numero se ve un tiempo fijo y no espera a que pulses nada.
-        if (juego.estado == JUEGO_CUENTA) {
-            render_dibujar(&juego);
-            pantalla_volcar(lienzo_buffer());
-            if (juego.cuenta < CUENTA_ULTIMO)
-                sonido_tono(EFECTO_CUENTA_HZ, EFECTO_CUENTA_MS);
-            else
-                sonido_tono(EFECTO_ARRANQUE_HZ, EFECTO_ARRANQUE_MS);
+        if (estado == JUEGO_CUENTA) {
+            int numero;
+            critical_section_enter_blocking(&g_cs_juego);
+            numero = g_juego.cuenta;
+            critical_section_exit(&g_cs_juego);
+
+            if (numero < CUENTA_ULTIMO) sonido_tono(EFECTO_CUENTA_HZ, EFECTO_CUENTA_MS);
+            else                        sonido_tono(EFECTO_ARRANQUE_HZ, EFECTO_ARRANQUE_MS);
+
+            multicore_fifo_push_blocking(SENAL_NORMAL);
             sleep_ms(MS_CUENTA);
-            juego_avanzar_cuenta(&juego);
+
+            critical_section_enter_blocking(&g_cs_juego);
+            juego_avanzar_cuenta(&g_juego);
+            critical_section_exit(&g_cs_juego);
             continue;
         }
 
         // --- Fuera de partida: menu, pausa, derrota o victoria ---
-        if (juego.estado != JUEGO_JUGANDO) {
-            render_dibujar(&juego);
-            pantalla_volcar(lienzo_buffer());
-            if (pulsado) juego_nueva_partida(&juego);
-            sleep_ms(MS_MENU);
+        // Ninguna de estas pantallas cambia sola: solo hace falta avisar al
+        // nucleo 0 cuando ALGO cambio (el estado, o se arranca partida nueva).
+        if (estado != JUEGO_JUGANDO) {
+            if (cambio_estado) multicore_fifo_push_blocking(SENAL_NORMAL);
+            if (pulsado) {
+                critical_section_enter_blocking(&g_cs_juego);
+                juego_nueva_partida(&g_juego);
+                critical_section_exit(&g_cs_juego);
+                multicore_fifo_push_blocking(SENAL_NORMAL);
+            }
+            sleep_ms(10);   // nada que redibujar: solo esperamos al boton
             continue;
         }
 
-        // --- Partida en curso: un paso de simulacion por vuelta ---
+        // --- Partida en curso: un paso de simulacion, a ritmo fijo ---
         // Que eje mueve la paleta depende de como este montado el joystick.
         // El menos invierte el sentido: en este montaje, VRy crece hacia el
         // lado contrario al que esperamos, y sin el la paleta va al reves.
-        EventoJuego evento = juego_actualizar(&juego, -entrada_eje_y());
+        EventoJuego evento;
+        critical_section_enter_blocking(&g_cs_juego);
+        evento = juego_actualizar(&g_juego, -entrada_eje_y());
+        critical_section_exit(&g_cs_juego);
 
         if (evento & EVENTO_VIDA_PERDIDA) {
-            render_vida_perdida(&juego);
-            pantalla_volcar(lienzo_buffer());
+            multicore_fifo_push_blocking(SENAL_VIDA_PERDIDA);
+            multicore_fifo_pop_blocking();   // espera a que el nucleo 0 pinte el cartel
             // La melodia ya ocupa parte de la pausa; se espera solo el resto.
             sonido_melodia(MELODIA_VIDA_PERDIDA, MELODIA_VIDA_PERDIDA_N);
             sleep_ms(MS_PAUSA_VIDA - MS_MELODIA_VIDA);
-            juego_sacar_pelota(&juego);   // la espera es cosa del hardware,
-            continue;                     // por eso no vive dentro de juego.c
+            critical_section_enter_blocking(&g_cs_juego);
+            juego_sacar_pelota(&g_juego);
+            critical_section_exit(&g_cs_juego);
+            // SENAL_REBASE, no SENAL_NORMAL: el estado sigue siendo JUGANDO
+            // (no hubo transicion), pero la pantalla todavia muestra el
+            // cartel "VIDA MENOS" y la base de comparacion del render
+            // incremental (la posicion vieja de la pelota, cerca del fondo)
+            // ya no vale para nada -saldria un rect enorme, quiza fuera del
+            // lienzo-. Hace falta un redibujado completo que reestablezca las
+            // dos cosas a la vez.
+            multicore_fifo_push_blocking(SENAL_REBASE);
+            siguiente_tick = get_absolute_time();          // la pausa no cuenta como "tick perdido"
+            continue;
         }
 
         sonar_eventos(evento);
+        multicore_fifo_push_blocking(SENAL_NORMAL);
 
-        render_dibujar(&juego);
-        pantalla_volcar(lienzo_buffer());
-        sleep_ms(MS_FRAME);
+        siguiente_tick = delayed_by_ms(siguiente_tick, MS_TICK_JUEGO);
+        sleep_until(siguiente_tick);
+    }
+}
+
+// ============================================================================
+//  NUCLEO 0 - pantalla y render
+// ============================================================================
+
+int main(void) {
+    stdio_init_all();
+
+    critical_section_init(&g_cs_juego);
+    juego_iniciar(&g_juego);   // estado = MENU; aun no hay nucleo 1 corriendo
+
+    pantalla_iniciar();
+    lienzo_limpiar();
+    pantalla_volcar(lienzo_buffer());   // arranca con la pantalla en negro
+
+    multicore_launch_core1(nucleo1_entrada);
+
+    EstadoJuego estado_anterior = JUEGO_MENU;
+
+    while (true) {
+        uint32_t senal = multicore_fifo_pop_blocking();
+        Juego juego = copiar_juego();
+
+        // Cualquiera de las ramas de abajo escribe en el lienzo (completo o
+        // por rects): antes de tocarlo hay que asegurarse de que el envio
+        // anterior -si lo hay- ya termino de leerlo.
+        pantalla_esperar();
+
+        // --- Aviso de vida perdida: cartel fijo y confirmacion al nucleo 1 ---
+        if (senal == SENAL_VIDA_PERDIDA) {
+            render_vida_perdida(&juego);
+            pantalla_volcar(lienzo_buffer());
+            multicore_fifo_push_blocking(0);   // "ya se ve, puedes seguir"
+            continue;
+        }
+
+        // --- Se entra en una pantalla nueva, o el nucleo 1 pide rebase
+        // explicito (tras "vida perdida"): redibujo completo obligatorio.
+        // Para JUEGO_JUGANDO establece ademas la base de comparacion del
+        // render incremental (borra cualquier cartel que hubiera encima:
+        // pausa, vida perdida, cuenta...). ---
+        if (senal == SENAL_REBASE || juego.estado != estado_anterior) {
+            estado_anterior = juego.estado;
+            if (juego.estado == JUEGO_JUGANDO) render_iniciar_partida(&juego);
+            else                               render_dibujar(&juego);
+            pantalla_volcar(lienzo_buffer());
+            continue;
+        }
+
+        // --- Pantallas que no son criticas en fps: redibujo completo ---
+        if (juego.estado != JUEGO_JUGANDO) {
+            render_dibujar(&juego);
+            pantalla_volcar(lienzo_buffer());
+            continue;
+        }
+
+        // --- Partida en curso: SOLO lo que cambio, por DMA ---
+        RectSucio rects[RECTS_SUCIOS_MAX];
+        int n = render_dibujar_incremental(&juego, rects);
+        for (int i = 0; i < n; i++)
+            pantalla_enviar_rect(rects[i].x, rects[i].y, rects[i].ancho, rects[i].alto);
     }
 }

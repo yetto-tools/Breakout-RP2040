@@ -57,12 +57,19 @@ pico_set_program_version(Breakout-RP2040 "0.1")
 pico_enable_stdio_uart(Breakout-RP2040 0)
 pico_enable_stdio_usb(Breakout-RP2040 1)
 
+# El buzzer suena por PIO (src/sonido.pio), no por PWM: genera el .h con el
+# programa ensamblado en build/.
+pico_generate_pio_header(Breakout-RP2040 ${CMAKE_CURRENT_LIST_DIR}/src/sonido.pio)
+
 # Add the standard library to the build
 target_link_libraries(Breakout-RP2040
     pico_stdlib
+    pico_multicore
     hardware_spi
     hardware_adc
-    hardware_pwm
+    hardware_dma
+    hardware_pio
+    hardware_timer
 )
 
 # Add the standard include files to the build

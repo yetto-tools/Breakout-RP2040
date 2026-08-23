@@ -2,6 +2,9 @@
 #include "pico/stdlib.h"
 #include "hardware/spi.h"
 #include "hardware/gpio.h"
+#include "hardware/dma.h"
+#include "hardware/irq.h"
+#include "hardware/sync.h"
 
 // Offset del panel 240x280 (imagen centrada en la GRAM de 240x320).
 #define X_OFFSET 0
@@ -74,8 +77,25 @@ void st7789_set_window(ST7789 *display, uint16_t x0, uint16_t y0, uint16_t x1, u
     st7789_write_data(display, row, 4);
 }
 
+// --- DMA del volcado del framebuffer -----------------------------------
+//
+// Solo hay una pantalla en este firmware, asi que un unico puntero global
+// basta para que la interrupcion sepa a que instancia avisar. Si algun dia
+// hubiera dos displays con DMA a la vez, cada uno necesitaria su propio
+// canal y su propia entrada en la interrupcion compartida.
+static ST7789 *g_display_dma = NULL;
+
+static void st7789_dma_irq_handler(void) {
+    if (g_display_dma && dma_channel_get_irq0_status(g_display_dma->dma_chan)) {
+        dma_channel_acknowledge_irq0(g_display_dma->dma_chan);
+        g_display_dma->dma_listo = true;
+    }
+}
+
 void st7789_init(ST7789 *display, ST7789_Config config) {
     display->config = config;
+    display->transferencia_activa = false;
+    display->dma_listo = true;
 
     spi_init(SPI(display), config.baudrate ? config.baudrate : 10 * 1000 * 1000);
     spi_set_format(SPI(display), 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
@@ -146,6 +166,12 @@ void st7789_init(ST7789 *display, ST7789_Config config) {
     st7789_write_cmd(display, ST7789_DISPON);
     sleep_ms(120);
 
+    display->dma_chan = dma_claim_unused_channel(true);
+    g_display_dma = display;
+    dma_channel_set_irq0_enabled(display->dma_chan, true);
+    irq_set_exclusive_handler(DMA_IRQ_0, st7789_dma_irq_handler);
+    irq_set_enabled(DMA_IRQ_0, true);
+
     gpio_put(config.pin_bl, 1);
 }
 
@@ -161,32 +187,48 @@ void st7789_fill(ST7789 *display, uint16_t ancho, uint16_t alto, uint16_t color)
     gpio_put(display->config.pin_cs, 1);
 }
 
-void st7789_dibujar_buffer(ST7789 *display, uint16_t x, uint16_t y,
-                            uint16_t ancho, uint16_t alto,
-                            const uint16_t *pixeles) {
+void st7789_dibujar_buffer_async(ST7789 *display, uint16_t x, uint16_t y,
+                                  uint16_t ancho, uint16_t alto,
+                                  const uint16_t *pixeles) {
     st7789_set_window(display, x, y, x + ancho - 1, y + alto - 1);
     st7789_write_cmd(display, ST7789_RAMWR);
+
+    // Marco de 16 bits solo para el chorro de pixeles: asi cada palabra que
+    // el DMA empuja a la FIFO del SPI es un pixel entero, y el DMA puede
+    // intercambiarle los bytes (bswap) sin que la CPU toque uno solo.
+    spi_set_format(SPI(display), 16, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
 
     gpio_put(display->config.pin_dc, 1);
     gpio_put(display->config.pin_cs, 0);
 
-    // El chip espera cada pixel en big-endian (byte alto primero) y el host
-    // es little-endian: hay que canjear los bytes. Se hace en bloques para
-    // no pagar el coste de una llamada SPI por pixel.
-    static uint8_t bloque[1024];
-    const uint32_t total = (uint32_t)ancho * alto;
-    uint32_t hecho = 0;
-    while (hecho < total) {
-        uint32_t n = total - hecho;
-        if (n > sizeof(bloque) / 2) n = sizeof(bloque) / 2;
-        for (uint32_t k = 0; k < n; k++) {
-            uint16_t c = pixeles[hecho + k];
-            bloque[k * 2]     = (uint8_t)(c >> 8);
-            bloque[k * 2 + 1] = (uint8_t)(c & 0xFF);
-        }
-        spi_write_blocking(SPI(display), bloque, n * 2);
-        hecho += n;
-    }
+    dma_channel_config c = dma_channel_get_default_config(display->dma_chan);
+    channel_config_set_transfer_data_size(&c, DMA_SIZE_16);
+    channel_config_set_read_increment(&c, true);
+    channel_config_set_write_increment(&c, false);
+    channel_config_set_bswap(&c, true);   // RGB565 nativo (host) -> big-endian (chip)
+    channel_config_set_dreq(&c, spi_get_dreq(SPI(display), true));
 
+    display->dma_listo = false;
+    display->transferencia_activa = true;
+
+    dma_channel_configure(display->dma_chan, &c,
+                           &spi_get_hw(SPI(display))->dr,   // destino: FIFO de datos del SPI
+                           pixeles,                          // origen: el lienzo
+                           (uint32_t)ancho * alto,            // una transferencia = un pixel
+                           true);                             // arranca ya
+}
+
+void st7789_esperar_transferencia(ST7789 *display) {
+    if (!display->transferencia_activa) return;
+
+    while (!display->dma_listo) __wfi();   // dormido hasta que llegue la IRQ del DMA
+
+    // El DMA termina en cuanto vacia el ultimo pixel en la FIFO del SPI, pero
+    // el propio SPI todavia puede tardar unos ciclos en sacarlo por el cable.
+    while (spi_get_hw(SPI(display))->sr & SPI_SSPSR_BSY_BITS)
+        tight_loop_contents();
+
+    spi_set_format(SPI(display), 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
     gpio_put(display->config.pin_cs, 1);
+    display->transferencia_activa = false;
 }

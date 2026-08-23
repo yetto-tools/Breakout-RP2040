@@ -1,54 +1,69 @@
 #include "pico/stdlib.h"
-#include "hardware/pwm.h"
+#include "hardware/pio.h"
 #include "hardware/clocks.h"
 #include "sonido.h"
+#include "sonido.pio.h"
 #include "configuracion.h"
 
-// El PWM cuenta de 0 a WRAP y vuelve a empezar; cada vuelta es un ciclo de la
-// onda cuadrada. Con 4095 pasos hay resolucion de sobra para afinar las notas.
-#define WRAP        4095
+// El programa de PIO fija el ciclo de trabajo en 4/32 (ver sonido.pio); la
+// frecuencia depende solo del divisor de reloj de la maquina de estados:
+//   f = reloj_sistema / (divisor * CICLOS_POR_PERIODO)
+#define CICLOS_POR_PERIODO   32
 
-// Ciclo de trabajo: que fraccion de cada ciclo esta el pin en alto. El maximo
-// volumen es el 50 %; bajarlo hace la onda mas estrecha y el pitido mas suave.
-#define VOLUMEN     ((WRAP + 1) / 8)
+static PIO pio_sonido;
+static uint sm_sonido;
+static uint offset_sonido;
 
-static uint slice;                  // el RP2040 agrupa los pines de PWM en
-                                    // "slices"; hay que saber cual toca
-static absolute_time_t fin_nota;    // cuando hay que callar
-static bool sonando = false;
+// Cuando una nota cumple su tiempo, la calla una alarma de hardware: no hace
+// falta que el bucle principal este preguntando por ella en cada vuelta.
+static alarm_id_t alarma_actual = 0;
+
+static int64_t alarma_apagar(alarm_id_t id, void *contexto) {
+    (void)id; (void)contexto;
+    sonido_silencio();
+    return 0;   // no repetir
+}
 
 void sonido_iniciar(void) {
-    gpio_set_function(PIN_BUZZER, GPIO_FUNC_PWM);
-    slice = pwm_gpio_to_slice_num(PIN_BUZZER);
-    pwm_set_wrap(slice, WRAP);
-    pwm_set_gpio_level(PIN_BUZZER, 0);
-    pwm_set_enabled(slice, true);
-    fin_nota = get_absolute_time();
+    pio_sonido = pio0;
+    offset_sonido = pio_add_program(pio_sonido, &squarewave_program);
+    sm_sonido = pio_claim_unused_sm(pio_sonido, true);
+    squarewave_program_init(pio_sonido, sm_sonido, offset_sonido, PIN_BUZZER);
+    sonido_silencio();
 }
 
 void sonido_silencio(void) {
-    pwm_set_gpio_level(PIN_BUZZER, 0);   // duty 0 = pin siempre abajo
-    sonando = false;
+    pio_sm_set_enabled(pio_sonido, sm_sonido, false);
+    pio_sm_exec(pio_sonido, sm_sonido, pio_encode_set(pio_pins, 0));   // deja el pin abajo
+
+    if (alarma_actual > 0) {
+        cancel_alarm(alarma_actual);
+        alarma_actual = 0;
+    }
 }
 
 void sonido_tono(unsigned hz, unsigned ms) {
     if (hz == 0) { sonido_silencio(); return; }
 
-    // La frecuencia de salida es:  f = reloj / (divisor * (WRAP + 1))
-    // Despejamos el divisor, que es lo unico que podemos ajustar por nota.
-    float divisor = (float)clock_get_hz(clk_sys) / (float)(hz * (WRAP + 1));
-    if (divisor < 1.0f)   divisor = 1.0f;      // limites del hardware:
-    if (divisor > 255.0f) divisor = 255.0f;    // el divisor va de 1 a 255
+    if (alarma_actual > 0) {
+        cancel_alarm(alarma_actual);
+        alarma_actual = 0;
+    }
 
-    pwm_set_clkdiv(slice, divisor);
-    pwm_set_gpio_level(PIN_BUZZER, VOLUMEN);
+    // Despejamos el divisor de la formula de arriba. Limites del hardware:
+    // el divisor de PIO va de 1 a 65536 (16 bits enteros + 8 fraccionarios).
+    float divisor = (float)clock_get_hz(clk_sys) / ((float)hz * CICLOS_POR_PERIODO);
+    if (divisor < 1.0f)     divisor = 1.0f;
+    if (divisor > 65536.0f) divisor = 65536.0f;
 
-    fin_nota = make_timeout_time_ms(ms);
-    sonando = true;
-}
+    pio_sm_set_enabled(pio_sonido, sm_sonido, false);
+    pio_sm_set_clkdiv(pio_sonido, sm_sonido, divisor);
+    pio_sm_exec(pio_sonido, sm_sonido, pio_encode_jmp(offset_sonido));   // vuelve al principio del programa
+    pio_sm_restart(pio_sonido, sm_sonido);        // limpia el estado interno (no el PC ni el divisor)
+    pio_sm_clkdiv_restart(pio_sonido, sm_sonido); // arranca el divisor en fase 0: cada nota empieza igual
+    pio_sm_set_enabled(pio_sonido, sm_sonido, true);
 
-void sonido_actualizar(void) {
-    if (sonando && time_reached(fin_nota)) sonido_silencio();
+    alarma_actual = add_alarm_in_ms(ms, alarma_apagar, NULL, false);
 }
 
 void sonido_melodia(const Nota *notas, int cantidad) {
