@@ -122,7 +122,7 @@ void st7789_init(ST7789 *display, ST7789_Config config) {
     st7789_data1(display, 0x55);                // 16 bits RGB565
 
     st7789_write_cmd(display, ST7789_MADCTL);
-    st7789_data1(display, 0x00);
+    st7789_data1(display, 0x08);  ///  (0x00 -> RGB  O  BGR -> 0x08 )
 
     st7789_write_cmd(display, ST7789_PORCTRL);
     st7789_write_data(display, (uint8_t[]){0x0C,0x0C,0x00,0x33,0x33}, 5);
