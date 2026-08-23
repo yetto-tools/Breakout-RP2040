@@ -19,3 +19,24 @@ const uint16_t SPRITE_PELOTA[SPRITE_PELOTA_LADO * SPRITE_PELOTA_LADO] = {
 #undef _
 #undef O
 #undef B
+
+#define _ COLOR_NEGRO      // transparente
+#define H COLOR_ROJO       // cuerpo del corazon
+#define L COLOR_BLANCO     // brillo, arriba a la izquierda
+
+const uint16_t SPRITE_VIDA[SPRITE_VIDA_LADO * SPRITE_VIDA_LADO] = {
+    _, _, H, H, _, _, H, H, _, _,
+    _, H, L, H, H, H, H, H, H, _,
+    H, L, H, H, H, H, H, H, H, H,
+    H, H, H, H, H, H, H, H, H, H,
+    H, H, H, H, H, H, H, H, H, H,
+    H, H, H, H, H, H, H, H, H, H,
+    _, H, H, H, H, H, H, H, H, _,
+    _, _, H, H, H, H, H, H, _, _,
+    _, _, _, H, H, H, H, _, _, _,
+    _, _, _, _, H, H, _, _, _, _,
+};
+
+#undef _
+#undef H
+#undef L

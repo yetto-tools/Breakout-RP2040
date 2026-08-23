@@ -5,8 +5,8 @@
 #include "configuracion.h"
 
 #define MARCADOR_ALTO   20   // franja superior reservada al marcador
-#define VIDA_TAM        10   // lado del cuadrito que representa una vida
-#define VIDA_PASO       16   // separacion entre cuadritos
+#define VIDA_TAM        10   // lado del corazon que representa una vida (SPRITE_VIDA_LADO)
+#define VIDA_PASO       16   // separacion entre corazones
 #define CARTEL_Y        150  // altura de los avisos sobre la partida
 #define CUENTA_ESCALA   10   // el numero de la cuenta atras, x10 (50 x 70 px)
 #define CUENTA_MARGEN   16   // hueco que se borra alrededor del numero
@@ -28,20 +28,22 @@ static void formatear_puntos(char *destino, int puntos) {
 }
 
 // Franja superior: puntos a la izquierda, vidas a la derecha, linea divisoria.
+// Todo relativo a CAMPO_X/CAMPO_Y (configuracion.h): es lo que centra el
+// marcador junto con el resto de la partida dentro del margen general.
 static void dibujar_marcador(const Juego *j) {
     char texto[4];
     formatear_puntos(texto, j->puntos);
     texto[3] = '\0';
     lienzo_color(COLOR_BLANCO);
-    fuente_texto_grande(4, 4, texto, 2);
+    fuente_texto_grande(CAMPO_X + 4, CAMPO_Y + 4, texto, 2);
 
-    lienzo_color(COLOR_AMARILLO);
     for (int i = 0; i < j->vidas; i++)
-        lienzo_rectangulo(ANCHO - VIDA_TAM - i * VIDA_PASO, 5,
-                          VIDA_TAM, VIDA_TAM);
+        lienzo_sprite(CAMPO_X + CAMPO_ANCHO - VIDA_TAM - i * VIDA_PASO, CAMPO_Y + 5,
+                      SPRITE_VIDA_LADO, SPRITE_VIDA_LADO, SPRITE_VIDA);
 
     lienzo_color(COLOR_GRIS);
-    for (int x = 0; x < ANCHO; x++) lienzo_punto(x, MARCADOR_ALTO, 1);
+    for (int x = CAMPO_X; x < CAMPO_X + CAMPO_ANCHO; x++)
+        lienzo_punto(x, CAMPO_Y + MARCADOR_ALTO, 1);
 }
 
 // Campo de juego: ladrillos vivos, paleta y pelota.
@@ -51,7 +53,7 @@ static void dibujar_campo(const Juego *j) {
         for (int col = 0; col < LADRILLO_COLUMNAS; col++)
             if (j->ladrillos[fila][col])
                 lienzo_rectangulo(
-                    col * LADRILLO_ANCHO,
+                    CAMPO_X + col * LADRILLO_ANCHO,
                     LADRILLO_Y + fila * (LADRILLO_ALTO + LADRILLO_SEPARACION),
                     LADRILLO_ANCHO - 2,     // deja el hueco horizontal
                     LADRILLO_ALTO);
@@ -200,16 +202,16 @@ int render_dibujar_incremental(const Juego *j, RectSucio *rects) {
     // rect que se envia: nunca cambia, asi que no hace falta ni redibujarla
     // ni reenviarla.
     if (j->puntos != anterior.puntos || j->vidas != anterior.vidas) {
-        lienzo_borrar_rectangulo(0, 0, ANCHO, MARCADOR_ALTO);
+        lienzo_borrar_rectangulo(CAMPO_X, CAMPO_Y, CAMPO_ANCHO, MARCADOR_ALTO);
         dibujar_marcador(j);
-        agregar_rect(rects, &n, 0, 0, ANCHO, MARCADOR_ALTO);
+        agregar_rect(rects, &n, CAMPO_X, CAMPO_Y, CAMPO_ANCHO, MARCADOR_ALTO);
     }
 
     // --- Ladrillos rotos en este paso (como mucho 2: uno por eje) ---
     for (int fila = 0; fila < LADRILLO_FILAS; fila++) {
         for (int col = 0; col < LADRILLO_COLUMNAS; col++) {
             if (anterior.ladrillos[fila][col] && !j->ladrillos[fila][col]) {
-                int x = col * LADRILLO_ANCHO;
+                int x = CAMPO_X + col * LADRILLO_ANCHO;
                 int y = LADRILLO_Y + fila * (LADRILLO_ALTO + LADRILLO_SEPARACION);
                 lienzo_borrar_rectangulo(x, y, LADRILLO_ANCHO - 2, LADRILLO_ALTO);
                 agregar_rect(rects, &n, x, y, LADRILLO_ANCHO - 2, LADRILLO_ALTO);

@@ -2,6 +2,8 @@
 //  juego.h - Las REGLAS del Breakout. Este modulo es el corazon del proyecto
 //  y no incluye ni una sola cabecera del Pico SDK: no sabe que existe un OLED,
 //  ni un joystick, ni el RP2040. Solo recibe numeros y actualiza el estado.
+//  (Si incluye configuracion.h, pero ese archivo tampoco toca el SDK: son
+//  solo numeros de pines y de layout, se podrian copiar y pegar aqui mismo.)
 //
 //  Eso significa que se puede leer, razonar y hasta probar en un PC sin tener
 //  la placa delante. Todo el hardware vive en pantalla.c y entrada.c.
@@ -14,27 +16,30 @@
 #define JUEGO_H
 
 #include <stdint.h>
+#include "configuracion.h"   // CAMPO_X/CAMPO_Y/CAMPO_ANCHO/CAMPO_ALTO: no es
+                             // el SDK del Pico, son solo numeros de layout
 
 // --- Ladrillos ---
-// Constantes recalculadas para el panel TFT 240x280 (antes eran para el
-// OLED 128x64): 10 columnas x 24 px llenan el ancho exacto, y con 6 filas
-// se aprovecha el alto de sobra sin invadir la zona de la paleta.
+// 10 columnas x LADRILLO_ANCHO llenan CAMPO_ANCHO exacto (ver
+// configuracion.h): si MARGEN_JUEGO cambia, este numero cambia solo.
 #define LADRILLO_COLUMNAS   10
 #define LADRILLO_FILAS      6
-#define LADRILLO_ANCHO      24      // se dibujan 22 px + 2 de separacion
+#define LADRILLO_ANCHO      (CAMPO_ANCHO / LADRILLO_COLUMNAS)
 #define LADRILLO_ALTO       14
-#define LADRILLO_Y          32      // fila superior de ladrillos
-#define LADRILLO_SEPARACION 4       // hueco vertical entre filas
+#define LADRILLO_Y          (CAMPO_Y + 32)   // fila superior de ladrillos
+#define LADRILLO_SEPARACION 4                // hueco vertical entre filas
 #define LADRILLOS_TOTAL     (LADRILLO_COLUMNAS * LADRILLO_FILAS)
 
 // --- Paleta y pelota ---
 #define PALETA_ANCHO        56
 #define PALETA_ALTO         10
-#define PALETA_Y            258
+// 12 px de colchon entre la paleta y el borde inferior del campo (igual que
+// antes de que existiera el margen general).
+#define PALETA_Y            (CAMPO_Y + CAMPO_ALTO - PALETA_ALTO - 12)
 #define PELOTA_TAM          8       // coincide con SPRITE_PELOTA_LADO
 
 // --- Campo ---
-#define MURO_SUPERIOR       22      // justo debajo de la barra del marcador
+#define MURO_SUPERIOR       (CAMPO_Y + 22)   // justo debajo de la barra del marcador
 #define VELOCIDAD           32      // 32 subpixeles = 4 pixeles por frame
 #define VIDAS_INICIALES     3
 #define PUNTOS_POR_LADRILLO 10

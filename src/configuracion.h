@@ -36,7 +36,24 @@
 #define PIN_BUZZER      15
 
 // --- Geometria del panel TFT (ST7789U3, 240x280 RGB565) ---
+// ANCHO/ALTO es lo que se manda por SPI/DMA tal cual: no tocar esto para
+// centrar el juego (ver CAMPO_* mas abajo). Esto es lo unico que le importa
+// a pantalla.c/st7789.c.
 #define ANCHO           240
 #define ALTO            280
+
+// --- Campo de juego: margen general, centrado dentro del lienzo ---
+// Decision de composicion visual, no una correccion de hardware: dibuja
+// TODO (marcador + campo) mas chico y centrado dentro del mismo lienzo de
+// siempre, con un borde negro alrededor. No cambia nada de lo que se envia
+// por SPI/DMA ni la geometria/offset del panel -eso sigue intacto en
+// st7789.c-. Si MARGEN_JUEGO cambia, CAMPO_ANCHO debe seguir siendo
+// divisible entre LADRILLO_COLUMNAS (10, en juego.h) para que los ladrillos
+// llenen el campo exacto.
+#define MARGEN_JUEGO    20
+#define CAMPO_X         MARGEN_JUEGO
+#define CAMPO_Y         MARGEN_JUEGO
+#define CAMPO_ANCHO     (ANCHO - 2 * MARGEN_JUEGO)
+#define CAMPO_ALTO      (ALTO  - 2 * MARGEN_JUEGO)
 
 #endif // CONFIGURACION_H
