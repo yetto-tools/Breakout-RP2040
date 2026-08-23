@@ -29,39 +29,22 @@
 #define LA5   880
 #define SI5   988
 #define DO6  1047
-#define MI6  1319
 
 // --- Efectos cortos (frecuencia y duracion en ms) ---
 // Duran poco a proposito: suenan mientras el juego sigue corriendo, asi que
 // no deben taparse unos a otros ni notarse en la fluidez.
-#define EFECTO_LADRILLO_HZ   LA5
-#define EFECTO_LADRILLO_MS   30
-#define EFECTO_PALETA_HZ     MI5
-#define EFECTO_PALETA_MS     25
-#define EFECTO_MURO_HZ       DO4
-#define EFECTO_MURO_MS       20
-#define EFECTO_POWERUP_HZ    DO6
-#define EFECTO_POWERUP_MS    90
-#define EFECTO_POWERUP_MALO_HZ SI3
-#define EFECTO_POWERUP_MALO_MS 120
-#define EFECTO_PAUSA_HZ      SOL4
-#define EFECTO_PAUSA_MS      60
-#define EFECTO_CUENTA_HZ     SOL4      // los numeros 1 y 2
-#define EFECTO_CUENTA_MS     120
-#define EFECTO_ARRANQUE_HZ   DO6       // el ultimo: mas agudo, es la salida
-#define EFECTO_ARRANQUE_MS   220
+#define EFECTO_ALETEO_HZ     LA4
+#define EFECTO_ALETEO_MS     30
+#define EFECTO_PUNTO_HZ      DO6
+#define EFECTO_PUNTO_MS      60
+#define EFECTO_CHOQUE_HZ     SI3
+#define EFECTO_CHOQUE_MS     150
 
 // --- Melodias (bloquean mientras suenan) ---
 extern const Nota MELODIA_INICIO[];
 extern const int  MELODIA_INICIO_N;
 
-extern const Nota MELODIA_VICTORIA[];
-extern const int  MELODIA_VICTORIA_N;
-
 extern const Nota MELODIA_DERROTA[];
 extern const int  MELODIA_DERROTA_N;
-
-extern const Nota MELODIA_VIDA_PERDIDA[];
-extern const int  MELODIA_VIDA_PERDIDA_N;
 
 #endif // MUSICA_H

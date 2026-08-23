@@ -1,22 +1,19 @@
 // ============================================================================
-//  sprites.h - Bitmaps RGB565 dibujados a mano, pixel a pixel. Primer paso
-//  para dejar de usar rectangulos lisos ahora que hay color y resolucion de
-//  sobra: por ahora solo la pelota, el resto del campo sigue en render.c
-//  como bloques de color (paletas y ladrillos ya se ven bien asi).
+//  sprites.h - Bitmaps RGB565 del pajaro, dibujados a mano pixel a pixel.
+//  Dos frames (ala arriba / ala abajo) para una animacion de aleteo simple:
+//  render_flappy.c elige uno u otro segun el signo de la velocidad vertical,
+//  sin necesitar un temporizador aparte.
 // ============================================================================
 #ifndef SPRITES_H
 #define SPRITES_H
 
 #include <stdint.h>
 
-#define SPRITE_PELOTA_LADO 8
-#define SPRITE_CORAZON_ANCHO 10
-#define SPRITE_CORAZON_ALTO  10
+#define SPRITE_PAJARO_ANCHO 16
+#define SPRITE_PAJARO_ALTO  12
 
-// Pelota redondeada de 8x8. 0x0000 = transparente (ver lienzo_sprite).
-extern const uint16_t SPRITE_PELOTA[SPRITE_PELOTA_LADO * SPRITE_PELOTA_LADO];
-
-// Corazon de vida de 10x10. El fondo negro es transparente.
-extern const uint16_t SPRITE_CORAZON[SPRITE_CORAZON_ANCHO * SPRITE_CORAZON_ALTO];
+// 0x0000 = transparente (ver lienzo_sprite).
+extern const uint16_t SPRITE_PAJARO_ARRIBA[SPRITE_PAJARO_ANCHO * SPRITE_PAJARO_ALTO];
+extern const uint16_t SPRITE_PAJARO_ABAJO[SPRITE_PAJARO_ANCHO * SPRITE_PAJARO_ALTO];
 
 #endif // SPRITES_H
