@@ -18,21 +18,22 @@
             }
         },
         {
+            // El nombre del .uf2 depende de add_executable() en CMakeLists.txt, que
+            // cambia de rama a rama (Breakout-RP2040, Pacman-RP2040, ...). En vez de
+            // hardcodearlo o depender de ${command:raspberry-pi-pico.launchTargetPath}
+            // (CMake Tools puede tener seleccionado un target interno del SDK, como
+            // bs2_default, en vez del ejecutable del proyecto), se busca en build/ el
+            // unico .uf2 que haya, el mas reciente si hubiera mas de uno.
             "label": "Run Project",
-            "type": "process",
-            "command": "${env:HOME}/.pico-sdk/picotool/2.3.0/picotool/picotool",
-            "args": [
-                "load",
-                "${command:raspberry-pi-pico.launchTargetPath}",
-                "-fx"
-            ],
+            "type": "shell",
+            "command": "\"${env:HOME}/.pico-sdk/picotool/2.3.0/picotool/picotool\" load \"$(ls -t ${workspaceFolder}/build/*.uf2 | head -n1)\" -fx",
             "presentation": {
                 "reveal": "always",
                 "panel": "dedicated"
             },
             "problemMatcher": [],
             "windows": {
-                "command": "${env:USERPROFILE}/.pico-sdk/picotool/2.3.0/picotool/picotool.exe"
+                "command": "& \"${env:USERPROFILE}/.pico-sdk/picotool/2.3.0/picotool/picotool.exe\" load (Get-ChildItem \"${workspaceFolder}/build/*.uf2\" | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName) -fx"
             }
         },
         {
